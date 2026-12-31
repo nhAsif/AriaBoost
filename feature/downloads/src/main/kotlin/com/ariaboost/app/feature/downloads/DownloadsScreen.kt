@@ -145,6 +145,7 @@ fun DownloadsScreen(
     onPickTorrentFile: () -> Unit,
     onOpenBatchDownload: () -> Unit = {},
     onOpenGrabber: () -> Unit = {},
+    onOpenBrowser: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onRetryEngine: () -> Unit,
     onPauseSelected: () -> Unit,
@@ -247,6 +248,9 @@ fun DownloadsScreen(
                                 painterResource(if (uiState.searchActive) DesignR.drawable.ic_close else DesignR.drawable.ic_search),
                                 contentDescription = if (uiState.searchActive) "Close search" else "Search downloads",
                             )
+                        }
+                        IconButton(onClick = onOpenBrowser) {
+                            Icon(painterResource(DesignR.drawable.ic_browser), contentDescription = "Open browser")
                         }
                         Box {
                             IconButton(onClick = { sortMenuExpanded = true }) {

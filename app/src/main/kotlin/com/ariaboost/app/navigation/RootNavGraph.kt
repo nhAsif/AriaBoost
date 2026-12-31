@@ -433,6 +433,7 @@ fun AriaBoostRoot(
                         },
                         onOpenBatchDownload = { showBatchSheet = true },
                         onOpenGrabber = { showGrabber = true },
+                        onOpenBrowser = { showBrowser = true },
                         onOpenSettings = { showSettings = true },
                         onRetryEngine = downloadsViewModel::retryEngineStart,
                         onPauseSelected = downloadsViewModel::pauseSelected,
