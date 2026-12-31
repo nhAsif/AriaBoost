@@ -1,27 +1,24 @@
-# Building the SIPster Android APK in Termux (`aarch64`)
+# Building AriaBoost in Termux (`aarch64`)
 
-This guide documents how to build the SIPster `arm64-v8a` Android APK natively on an Android device inside **Termux**.
+This guide documents how to build, install, and debug the **AriaBoost** `arm64-v8a` Android APK natively on an Android device inside **Termux**.
 
-Because Termux on `aarch64` Android runs natively on the target architecture (`aarch64-linux-android`), you can compile `rust-core` directly with Termux's `rust` toolchain without needing an `x86_64` host or the Android NDK.
+AriaBoost is a multi-module Android/Jetpack Compose project (`:app`, `:common:*`, `:component:*`, `:integration:download-engine`, `:feature:*`) that bundles a prebuilt `arm64-v8a` `libaria2c.so` binary in `app/src/main/jniLibs/arm64-v8a/`. No Rust or NDK compilation is required for normal builds.
 
 ---
 
 ## 1. Install Termux Dependencies
 
-Update packages and install JDK 21, Rust, CMake, Make, Termux's native `aapt2`, and archive tools:
+Update packages and install JDK 21, Termux's native `aapt2`, `unzip`, `curl`, and `python` (useful for inspecting SQLite databases during debugging):
 
 ```bash
 pkg update && pkg upgrade -y
-pkg install -y openjdk-21 rust cmake make aapt2 unzip curl
+pkg install -y openjdk-21 aapt2 unzip curl python
 ```
-
-> **Note:** If `apt`/`dpkg` prompts about a modified configuration file (such as `openssl.cnf`), choose `Y` (or `N` to keep your existing config).
 
 Verify the installed tools:
 
 ```bash
 java -version    # OpenJDK 21
-rustc --version
 aapt2 version
 ```
 
@@ -54,12 +51,12 @@ aapt2 version
    export ANDROID_HOME="$HOME/Android/Sdk"
    ```
 
-4. **Install Android SDK Platform 36 and Build-Tools 36.0.0:**
+4. **Install Android SDK Platform and Build-Tools** (check `compileSdk` in `app/build.gradle.kts`, currently `37`):
 
    ```bash
    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
      --sdk_root="$ANDROID_HOME" \
-     "platforms;android-36" \
+     "platforms;android-37" \
      "build-tools;36.0.0"
    ```
 
@@ -67,36 +64,15 @@ aapt2 version
 
 ---
 
-## 3. Build the Native Rust Library (`libsipster_core.so`)
+## 3. Native Engine Binary (`libaria2c.so`)
 
-`scripts/build-rust.sh` expects an `x86_64` host Android NDK (`linux-x86_64`). On Termux (`aarch64`), build `rust-core` directly with Cargo instead:
+AriaBoost bundles the prebuilt `arm64-v8a` aria2 executable as a JNI library so Android extracts it into `nativeLibraryDir` (`useLegacyPackaging = true` in `app/build.gradle.kts`):
 
-```bash
-cd rust-core
-cargo build --release --lib
-cd ..
-
-mkdir -p composeApp/src/androidMain/jniLibs/arm64-v8a
-cp rust-core/target/release/libsipster_core.so \
-  composeApp/src/androidMain/jniLibs/arm64-v8a/libsipster_core.so
+```text
+app/src/main/jniLibs/arm64-v8a/libaria2c.so
 ```
 
-You can verify with `readelf -d composeApp/src/androidMain/jniLibs/arm64-v8a/libsipster_core.so | grep NEEDED` that it links only against standard Android system libraries (`liblog.so`, `libdl.so`, `libm.so`, `libc.so`).
-
-### Optional: Regenerating UniFFI Kotlin Bindings
-
-The generated bindings are already checked into `composeApp/src/jvmSharedMain/kotlin/uniffi/sipster_core`. If you modify the Rust UniFFI interface, regenerate them with:
-
-```bash
-cd rust-core
-cargo build --lib
-cargo run --bin uniffi-bindgen -- generate \
-  --library target/debug/libsipster_core.so \
-  --language kotlin \
-  --no-format \
-  --out-dir ../composeApp/src/jvmSharedMain/kotlin
-cd ..
-```
+Nothing needs to be compiled separately as long as this file is present.
 
 ---
 
@@ -107,33 +83,73 @@ Two Termux-specific adjustments are required when running Gradle:
 1. Invoke `./gradlew` with `sh ./gradlew` (the script uses `#!/bin/sh`, which does not exist in Termux).
 2. Override `aapt2` with `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2`, because the `aapt2` binary downloaded by AGP from Maven is `x86_64` and will fail with `Exec format error` on `aarch64`.
 
-### Debug APK
+### Debug APK (recommended for development & testing)
+
+Always prefer `:app:assembleDebug` while iterating — it skips R8 minification and builds much faster than release:
 
 ```bash
 export JAVA_HOME=/data/data/com.termux/files/usr/lib/jvm/java-21-openjdk
 export ANDROID_HOME="$HOME/Android/Sdk"
 
-sh ./gradlew :composeApp:assembleDebug \
+sh ./gradlew :app:assembleDebug \
   -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
 ```
 
-Output APK:
-`composeApp/build/outputs/apk/debug/composeApp-debug.apk`
+- Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+- Package ID: `app.ariaboost.debug`
 
-### Release APK
+### Release APK (only when verifying R8 / final size)
 
 ```bash
-sh ./gradlew :composeApp:assembleRelease \
+sh ./gradlew :app:assembleRelease \
   -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
 ```
 
-Output APK:
-`composeApp/build/outputs/apk/release/composeApp-release.apk`
+- Output APK: `app/build/outputs/apk/release/app-release.apk`
+- Package ID: `app.ariaboost`
+- To also verify the APK size limit (warn > 12 MB, fail > 15 MB), run `:app:checkApkSize`.
+
+### Unit Tests
+
+```bash
+sh ./gradlew :component:engine:testDebugUnitTest \
+  -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
+```
 
 ---
 
-## 5. Tips for Faster Subsequent Builds
+## 5. Install and Debug with `su`
 
-- **Keep the Gradle daemon alive** (omit `--no-daemon`) so repeated builds reuse the warm JVM and cached task outputs (`org.gradle.caching=true` is already enabled in `gradle.properties`).
-- **Avoid cleaning `rust-core/target`** unless necessary; incremental Cargo builds only recompile changed crates.
-- **Pass `--offline`** to `sh ./gradlew` once all Maven dependencies are cached if you only changed local Kotlin/Compose code.
+`system_server` cannot read APKs directly from `/sdcard` due to SELinux. Copy the APK to `/data/local/tmp/` with `0644` permissions before installing:
+
+```bash
+su -c 'cp /sdcard/AriaBoost/app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/ariaboost.apk && chmod 644 /data/local/tmp/ariaboost.apk && pm install -r /data/local/tmp/ariaboost.apk && rm -f /data/local/tmp/ariaboost.apk'
+```
+
+Launch a test download URL directly into the debug build:
+
+```bash
+su -c 'am start -a android.intent.action.VIEW -d "https://example.com/file.apk" -n app.ariaboost.debug/app.ariaboost.MainActivity'
+```
+
+Watch engine and repository logs:
+
+```bash
+su -c 'logcat -d | grep -iE "Aria2Process|DownloadRepo|AndroidRuntime|FATAL"'
+```
+
+Inspect aria2's config, log, and session files (replace `.debug` with empty string for release builds):
+
+```bash
+su -c 'tail -n 40 /data/data/app.ariaboost.debug/files/aria2/aria2.log'
+su -c 'cat /data/data/app.ariaboost.debug/files/aria2/aria2.conf'
+su -c 'cat /data/data/app.ariaboost.debug/files/aria2/aria2.session'
+```
+
+---
+
+## 6. Tips for Faster Builds
+
+- **Keep the Gradle daemon alive** (omit `--no-daemon`) so repeated builds reuse the warm JVM and cached task outputs.
+- **Use `:app:assembleDebug`** for day-to-day testing instead of `:app:assembleRelease` (R8 is slow on Termux).
+- **Pass `--offline`** to `sh ./gradlew` once Maven dependencies are cached if you only changed local Kotlin/Compose code.

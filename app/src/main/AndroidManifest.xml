@@ -59,17 +59,17 @@
         </activity>
 
         <service
-            android:name="app.ariaboost.core.system.DownloadForegroundService"
+            android:name="app.ariaboost.service.DownloadForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
         <service
-            android:name="app.ariaboost.core.system.DownloadTransferJobService"
+            android:name="app.ariaboost.service.DownloadTransferJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
-            android:name="app.ariaboost.core.system.DownloadActionReceiver"
+            android:name="app.ariaboost.service.DownloadActionReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="app.ariaboost.action.PAUSE_ALL" />

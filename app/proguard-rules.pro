@@ -7,11 +7,18 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class app.ariaboost.core.engine.**$$serializer { *; }
--keepclassmembers class app.ariaboost.core.engine.** {
+-keep,includedescriptorclasses class app.ariaboost.component.engine.**$$serializer { *; }
+-keepclassmembers class app.ariaboost.component.engine.** {
     *** Companion;
 }
--keepclasseswithmembers class app.ariaboost.core.engine.** {
+-keepclasseswithmembers class app.ariaboost.component.engine.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class app.ariaboost.component.downloads.**$$serializer { *; }
+-keepclassmembers class app.ariaboost.component.downloads.** {
+    *** Companion;
+}
+-keepclasseswithmembers class app.ariaboost.component.downloads.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

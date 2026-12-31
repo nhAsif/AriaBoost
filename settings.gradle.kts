@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -21,7 +22,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "AriaBoost"
 include(":app")
-include(":core:engine")
-include(":core:data")
-include(":core:system")
-include(":core:design")
+include(":common:utils")
+include(":common:ui")
+include(":component:engine")
+include(":component:settings")
+include(":component:downloads")
+include(":component:system")
+include(":integration:download-engine")
+include(":feature:onboarding")
+include(":feature:settings")
+include(":feature:details")
+include(":feature:downloads")

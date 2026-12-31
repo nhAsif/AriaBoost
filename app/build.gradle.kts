@@ -62,10 +62,17 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:engine"))
-    implementation(project(":core:data"))
-    implementation(project(":core:system"))
-    implementation(project(":core:design"))
+    implementation(project(":common:utils"))
+    implementation(project(":common:ui"))
+    implementation(project(":component:engine"))
+    implementation(project(":component:settings"))
+    implementation(project(":component:downloads"))
+    implementation(project(":component:system"))
+    implementation(project(":integration:download-engine"))
+    implementation(project(":feature:onboarding"))
+    implementation(project(":feature:settings"))
+    implementation(project(":feature:details"))
+    implementation(project(":feature:downloads"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
