@@ -10,7 +10,13 @@ import com.ariaboost.app.component.engine.Aria2Peer
 import com.ariaboost.app.component.engine.Aria2ProcessManager
 import com.ariaboost.app.component.engine.Aria2RpcClient
 import com.ariaboost.app.component.engine.Aria2Status
+import com.ariaboost.app.component.engine.Aria2TorrentAdapter
 import com.ariaboost.app.component.engine.EngineState
+import com.ariaboost.app.component.engine.TorrentEngineAdapter
+import com.ariaboost.app.component.engine.TorrentEngineConfig
+import com.ariaboost.app.component.engine.TorrentMetadataHelper
+import com.ariaboost.app.component.engine.TorrentStatusSnapshot
+import com.ariaboost.app.component.engine.TrackerManager
 import com.ariaboost.app.component.engine.mapAria2ErrorMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +86,7 @@ class DownloadRepository(
 
     val engineState: StateFlow<EngineState> = engineManager.state
     val engineLogs: StateFlow<List<String>> = engineManager.logs
+    val torrentAdapter: TorrentEngineAdapter = Aria2TorrentAdapter { engineManager.rpcClient }
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -142,6 +149,31 @@ class DownloadRepository(
         }
     }
 
+    private fun AppSettings.toTorrentEngineConfig(): TorrentEngineConfig = TorrentEngineConfig(
+        disabled = torrentDisabled,
+        clientName = torrentClientName,
+        randomPort = torrentRandomPort,
+        listenPort = torrentListenPort,
+        dhtEnabled = torrentDhtEnabled,
+        lsdEnabled = torrentLsdEnabled,
+        pexEnabled = torrentPexEnabled,
+        utpEnabled = torrentUtpEnabled,
+        upnpEnabled = torrentUpnpEnabled,
+        natPmpEnabled = torrentNatPmpEnabled,
+        contactAllTrackers = torrentContactAllTrackers,
+        defaultTrackers = TrackerManager.parseTrackerList(torrentDefaultTrackers),
+        validateHttpsTrackers = torrentValidateHttpsTrackers,
+        encryptIncomingCode = torrentEncryptIncoming.code,
+        encryptOutgoingCode = torrentEncryptOutgoing.code,
+        encryptLevelCode = torrentEncryptLevel.code,
+        maxConnections = torrentMaxConnections,
+        maxPeers = torrentMaxPeers,
+        seedFinished = torrentSeedFinished,
+        seedRatio = seedRatio,
+        seedTimeMinutes = seedTimeMinutes,
+        diskCacheBytes = if (torrentMergeDiskWriteBufferBytes > 0) torrentMergeDiskWriteBufferBytes else 16 * 1024 * 1024,
+    )
+
     private suspend fun ensureEngine(): Aria2RpcClient {
         val s = settingsStore.settingsFlow.first()
         val client = engineManager.ensureRunning(
@@ -151,7 +183,8 @@ class DownloadRepository(
             maxOverallUploadLimitBytes = s.globalUploadLimitKbps * 1024L,
             seedRatio = s.seedRatio,
             seedTimeMinutes = s.seedTimeMinutes,
-            allowLocalPeerDiscovery = s.allowLocalPeerDiscovery,
+            allowLocalPeerDiscovery = s.torrentLsdEnabled || s.allowLocalPeerDiscovery,
+            torrentConfig = s.toTorrentEngineConfig(),
         )
         ensurePollingLoop()
         return client
@@ -413,14 +446,65 @@ class DownloadRepository(
         } else {
             null
         }
+        val isTorrentKind = kind == DownloadKind.TORRENT || kind == DownloadKind.MAGNET
+        if (isTorrentKind && s.torrentDisabled) {
+            throw IllegalStateException("BitTorrent support is disabled in Torrent Settings.")
+        }
+        val parsedMagnet = if (kind == DownloadKind.MAGNET) {
+            TorrentMetadataHelper.parseMagnet(request.url)
+        } else null
+        val defaultTrackers = if (isTorrentKind) {
+            TrackerManager.parseTrackerList(s.torrentDefaultTrackers)
+        } else emptyList()
+        if (parsedMagnet != null) {
+            val duplicate = tasks.value.firstOrNull { existing ->
+                TorrentMetadataHelper.isSameInfoHash(existing.infoHash, parsedMagnet.infoHash)
+            }
+            if (duplicate != null) {
+                if (s.torrentAddTrackersToDuplicate && parsedMagnet.trackers.isNotEmpty()) {
+                    val gid = duplicate.aria2Gid
+                    if (!gid.isNullOrBlank()) {
+                        val existingTrackers = torrentAdapter.getTrackers(gid)
+                        val merged = TrackerManager.mergeTrackers(existingTrackers, parsedMagnet.trackers)
+                        torrentAdapter.updateTrackers(gid, merged)
+                    }
+                    return duplicate.id
+                }
+                throw IllegalStateException("Torrent is already in your queue (${duplicate.fileName}).")
+            }
+        }
+        if (kind == DownloadKind.TORRENT && s.torrentAutoSaveTorrentFile && !request.payloadBase64.isNullOrBlank()) {
+            runCatching {
+                val saveDirPath = s.torrentAutoSaveTorrentDir?.takeIf { it.isNotBlank() }
+                    ?: File(defaultPublicDownloadDir(), "Torrents").absolutePath
+                val saveFolder = File(saveDirPath).apply { mkdirs() }
+                if (saveFolder.isDirectory && saveFolder.canWrite()) {
+                    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").removeSuffix(".torrent")
+                    val target = File(saveFolder, "$safeName.torrent")
+                    val bytes = android.util.Base64.decode(request.payloadBase64, android.util.Base64.DEFAULT)
+                    target.writeBytes(bytes)
+                }
+            }
+        }
+
+        val magnetWithDefaults = if (kind == DownloadKind.MAGNET && defaultTrackers.isNotEmpty()) {
+            TorrentMetadataHelper.appendTrackersToMagnet(request.url.trim(), defaultTrackers)
+        } else {
+            request.url.trim()
+        }
+
         val effectiveRequest = request.copy(
+            url = if (kind == DownloadKind.MAGNET) magnetWithDefaults else request.url,
             connections = effectiveConnections,
             httpUser = request.httpUser.ifBlank { matchedCred?.username.orEmpty() },
             httpPass = request.httpPass.ifBlank { matchedCred?.decryptedPassword().orEmpty() },
             userAgent = request.userAgent.ifBlank { s.resolveUserAgent() },
             startPaused = request.startPaused || shouldDeferForDomain,
         )
-        val options = buildAria2OptionsFromRequest(effectiveRequest, targetDir)
+        val options = buildAria2OptionsFromRequest(effectiveRequest, targetDir).toMutableMap()
+        if (isTorrentKind && defaultTrackers.isNotEmpty()) {
+            options["bt-tracker"] = defaultTrackers.joinToString(",")
+        }
         val client = ensureEngine()
 
         val gid = when (kind) {
@@ -824,10 +908,35 @@ class DownloadRepository(
         val entity = dao.getById(id) ?: return
         val gid = entity.aria2Gid ?: return
         if (selectedIndices.isEmpty()) return
-        val value = selectedIndices.sorted().joinToString(",")
-        runCatching {
-            engineManager.rpcClient?.changeOption(gid, mapOf("select-file" to value))
-        }
+        torrentAdapter.updateFileSelection(gid, selectedIndices)
+    }
+
+    suspend fun getTorrentStatus(id: String): TorrentStatusSnapshot? {
+        val gid = dao.getById(id)?.aria2Gid ?: return null
+        return torrentAdapter.getStatus(gid)
+    }
+
+    suspend fun getTorrentTrackers(id: String): List<String> {
+        val gid = dao.getById(id)?.aria2Gid ?: return emptyList()
+        return torrentAdapter.getTrackers(gid)
+    }
+
+    suspend fun updateTorrentTrackers(id: String, trackers: List<String>): Result<Unit> {
+        val gid = dao.getById(id)?.aria2Gid
+            ?: return Result.failure(IllegalStateException("Torrent is not active in engine."))
+        return torrentAdapter.updateTrackers(gid, trackers)
+    }
+
+    suspend fun forceReannounceTorrent(id: String): Result<Unit> {
+        val gid = dao.getById(id)?.aria2Gid
+            ?: return Result.failure(IllegalStateException("Torrent is not active in engine."))
+        return torrentAdapter.forceReannounce(gid)
+    }
+
+    suspend fun forceRecheckTorrent(id: String): Result<Unit> {
+        val gid = dao.getById(id)?.aria2Gid
+            ?: return Result.failure(IllegalStateException("Torrent is not active in engine."))
+        return torrentAdapter.forceRecheck(gid)
     }
 
     suspend fun applyGlobalOptions(settings: AppSettings) {
@@ -837,7 +946,7 @@ class DownloadRepository(
                     "max-concurrent-downloads" to settings.maxConcurrentDownloads.coerceIn(1, 16).toString(),
                     "max-overall-download-limit" to (settings.globalDownloadLimitKbps * 1024L).toString(),
                     "max-overall-upload-limit" to (settings.globalUploadLimitKbps * 1024L).toString(),
-                    "bt-enable-lpd" to settings.allowLocalPeerDiscovery.toString(),
+                    "bt-enable-lpd" to (settings.torrentLsdEnabled || settings.allowLocalPeerDiscovery).toString(),
                 ),
             )
         }
@@ -845,12 +954,12 @@ class DownloadRepository(
 
     suspend fun getFiles(id: String): List<Aria2File> {
         val gid = dao.getById(id)?.aria2Gid ?: return emptyList()
-        return runCatching { engineManager.rpcClient?.getFiles(gid).orEmpty() }.getOrDefault(emptyList())
+        return torrentAdapter.getFiles(gid)
     }
 
     suspend fun getPeers(id: String): List<Aria2Peer> {
         val gid = dao.getById(id)?.aria2Gid ?: return emptyList()
-        return runCatching { engineManager.rpcClient?.getPeers(gid).orEmpty() }.getOrDefault(emptyList())
+        return torrentAdapter.getPeers(gid)
     }
 
     suspend fun handleNetworkChanged() {
