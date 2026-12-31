@@ -12,3 +12,6 @@ build/
 captures/
 .externalNativeBuild/
 .cxx/
+.kotlin/
+1dmsource/
+featurelist.md
