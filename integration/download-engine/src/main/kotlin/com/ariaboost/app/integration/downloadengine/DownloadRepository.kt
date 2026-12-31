@@ -607,15 +607,150 @@ class DownloadRepository(
     suspend fun pauseAllActive() {
         runCatching { engineManager.rpcClient?.pauseAll() }
         val now = System.currentTimeMillis()
-        dao.getAll().filter { it.status == DownloadStatus.ACTIVE.name || it.status == DownloadStatus.QUEUED.name }
-            .forEach { dao.update(it.copy(status = DownloadStatus.PAUSED.name, downloadSpeed = 0L, updatedAt = now)) }
+        val ids = dao.getAll()
+            .filter { it.status == DownloadStatus.ACTIVE.name || it.status == DownloadStatus.QUEUED.name }
+            .map { it.id }
+        ids.chunked(500).forEach { chunk ->
+            dao.updateStatusBatch(chunk, DownloadStatus.PAUSED.name, now)
+        }
         engineManager.saveSessionSafe()
     }
 
     suspend fun resumeAllPaused() {
         val paused = dao.getAll().filter { it.status == DownloadStatus.PAUSED.name }
         if (paused.isEmpty()) return
-        paused.forEach { resumeTask(it.id) }
+        val now = System.currentTimeMillis()
+        paused.map { it.id }.chunked(500).forEach { chunk ->
+            dao.updateStatusBatch(chunk, DownloadStatus.QUEUED.name, now)
+        }
+        runCatching { engineManager.rpcClient?.unpauseAll() }
+        paused.filter { it.aria2Gid == null }.forEach { runCatching { requeueTask(it) } }
+        lastQueueActive = true
+        onQueueActivityChanged?.invoke(true)
+        engineManager.saveSessionSafe()
+    }
+
+    suspend fun removeAllTasks(deleteFiles: Boolean) {
+        val all = dao.getAll()
+        if (deleteFiles) {
+            all.forEach { entity ->
+                runCatching {
+                    File(entity.saveDir, entity.fileName).delete()
+                    File(entity.saveDir, "${entity.fileName}.aria2").delete()
+                    entity.stagingDir?.let { File(it).deleteRecursively() }
+                }
+            }
+        }
+        all.mapNotNull { it.aria2Gid }.forEach { gid ->
+            runCatching { engineManager.rpcClient?.forceRemove(gid) }
+            runCatching { engineManager.rpcClient?.removeDownloadResult(gid) }
+        }
+        speedSamplesMap.clear()
+        _speedHistory.value = emptyMap()
+        dao.deleteAll()
+        engineManager.saveSessionSafe()
+    }
+
+    suspend fun removeAllFinished(deleteFiles: Boolean) {
+        val done = dao.getAll().filter { it.status == DownloadStatus.COMPLETE.name }
+        if (deleteFiles) {
+            done.forEach { entity ->
+                runCatching { File(entity.saveDir, entity.fileName).delete() }
+            }
+        }
+        done.mapNotNull { it.aria2Gid }.forEach { gid ->
+            runCatching { engineManager.rpcClient?.removeDownloadResult(gid) }
+        }
+        dao.deleteAllComplete()
+    }
+
+    suspend fun moveTaskCustomOrder(id: String, direction: Int, currentOrderedIds: List<String>) {
+        val mutable = currentOrderedIds.toMutableList()
+        val idx = mutable.indexOf(id)
+        if (idx < 0) return
+        val target = (idx + direction).coerceIn(0, mutable.lastIndex)
+        if (target == idx) return
+        val item = mutable.removeAt(idx)
+        mutable.add(target, item)
+        mutable.forEachIndexed { index, taskId ->
+            dao.updateCustomOrder(taskId, index)
+        }
+    }
+
+    suspend fun updateTaskReferer(id: String, referer: String) {
+        val entity = dao.getById(id) ?: return
+        dao.update(entity.copy(referer = referer.trim(), updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun forceStartTask(id: String): Result<Unit> = runCatching {
+        val entity = dao.getById(id) ?: return@runCatching
+        val client = ensureEngine()
+        val gid = entity.aria2Gid
+        if (gid != null) {
+            runCatching { client.changePosition(gid, 0, "POS_SET") }
+            runCatching { client.unpause(gid) }
+        } else {
+            requeueTask(entity)
+        }
+        dao.update(
+            entity.copy(
+                status = DownloadStatus.QUEUED.name,
+                errorCode = null,
+                errorMessage = null,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+        lastQueueActive = true
+        onQueueActivityChanged?.invoke(true)
+    }
+
+    suspend fun updateTaskOptions(id: String, request: AddDownloadRequest): Result<Unit> = runCatching {
+        val entity = dao.getById(id) ?: return@runCatching
+        val cleanName = DownloadUtils.sanitizeFilename(request.fileName.ifBlank { entity.fileName }, entity.fileName)
+        val updated = entity.copy(
+            url = request.url.trim().ifBlank { entity.url },
+            fileName = cleanName,
+            connections = request.connections.coerceIn(1, 32),
+            maxSpeedBytesPerSec = request.maxSpeedBytesPerSec.coerceAtLeast(0L),
+            uploadLimitBytesPerSec = request.uploadLimitBytesPerSec.coerceAtLeast(0L),
+            referer = request.referer.trim(),
+            userAgentPreset = request.userAgentPreset,
+            retryEnabled = request.retryEnabled,
+            retryCount = request.retryCount,
+            useProxy = request.useProxy,
+            wifiOnly = request.wifiOnly,
+            hiddenFile = request.hiddenFile,
+            disableFileMove = request.disableFileMove,
+            useSystemDownloader = request.useSystemDownloader,
+            advanceMethod = request.advanceMethod,
+            sequential = request.sequential,
+            firstLastPieces = request.firstLastPieces,
+            usePageTitle = request.usePageTitle,
+            updatedAt = System.currentTimeMillis(),
+        )
+        dao.update(updated)
+        entity.aria2Gid?.let { gid ->
+            runCatching {
+                engineManager.rpcClient?.changeOption(
+                    gid,
+                    mapOf(
+                        "max-download-limit" to updated.maxSpeedBytesPerSec.toString(),
+                        "max-upload-limit" to updated.uploadLimitBytesPerSec.toString(),
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun renameTaskFile(id: String, newName: String): Result<Unit> = runCatching {
+        val entity = dao.getById(id) ?: return@runCatching
+        val clean = DownloadUtils.sanitizeFilename(newName, entity.fileName)
+        val oldFile = File(entity.saveDir, entity.fileName)
+        val newFile = File(entity.saveDir, clean)
+        if (oldFile.exists() && oldFile != newFile) {
+            check(oldFile.renameTo(newFile)) { "Could not rename file on disk." }
+        }
+        dao.update(entity.copy(fileName = clean, updatedAt = System.currentTimeMillis()))
     }
 
     suspend fun removeTask(id: String, deleteFiles: Boolean) {
