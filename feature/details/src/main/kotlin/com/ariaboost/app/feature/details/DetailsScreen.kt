@@ -68,6 +68,7 @@ import com.ariaboost.app.common.ui.R as DesignR
 import com.ariaboost.app.common.ui.SpeedGraph
 import com.ariaboost.app.component.engine.Aria2File
 import com.ariaboost.app.component.engine.Aria2Peer
+import com.ariaboost.app.component.engine.TorrentStatusSnapshot
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -89,7 +90,45 @@ fun DetailsScreen(
     onRemove: (deleteFiles: Boolean) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    trackers: List<String> = emptyList(),
+    torrentSnapshot: TorrentStatusSnapshot? = null,
+    showPeerInfo: Boolean = false,
+    defaultFolderView: Boolean = false,
+    sequentialDefault: Boolean = false,
+    firstLastPiecesDefault: Boolean = false,
+    onUpdateTrackers: (String) -> Unit = {},
+    onForceReannounce: () -> Unit = {},
+    onForceRecheck: () -> Unit = {},
 ) {
+    if (task.kind == DownloadKind.TORRENT || task.kind == DownloadKind.MAGNET) {
+        TorrentDetailsScreen(
+            task = task,
+            files = files,
+            peers = peers,
+            trackers = trackers,
+            snapshot = torrentSnapshot,
+            speedSamples = speedSamples,
+            showPeerInfo = showPeerInfo,
+            defaultFolderView = defaultFolderView,
+            sequentialDefault = sequentialDefault,
+            firstLastPiecesDefault = firstLastPiecesDefault,
+            showBackButton = showBackButton,
+            onBack = onBack,
+            onPause = onPause,
+            onResume = onResume,
+            onRetry = onRetry,
+            onUpdateSpeedLimit = onUpdateSpeedLimit,
+            onApplyTorrentFiles = onApplyTorrentFiles,
+            onUpdateTrackers = onUpdateTrackers,
+            onForceReannounce = onForceReannounce,
+            onForceRecheck = onForceRecheck,
+            onRemove = onRemove,
+            onRefresh = onRefresh,
+            modifier = modifier,
+        )
+        return
+    }
+
     val tabs = listOf("Overview", "Files", "Peers", "Log")
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var confirmDeleteOpen by remember { mutableStateOf(false) }

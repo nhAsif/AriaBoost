@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.ariaboost.app.component.downloads.DownloadTask
 import com.ariaboost.app.component.engine.Aria2File
 import com.ariaboost.app.component.engine.Aria2Peer
+import com.ariaboost.app.component.engine.TorrentStatusSnapshot
+import com.ariaboost.app.component.engine.TrackerManager
 import com.ariaboost.app.component.system.EngineHostCoordinator
 import com.ariaboost.app.integration.downloadengine.DownloadRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +24,8 @@ data class DetailsUiState(
     val files: List<Aria2File> = emptyList(),
     val peers: List<Aria2Peer> = emptyList(),
     val logs: List<String> = emptyList(),
+    val trackers: List<String> = emptyList(),
+    val torrentSnapshot: TorrentStatusSnapshot? = null,
     val loading: Boolean = false,
 )
 
@@ -60,13 +64,54 @@ class DetailsViewModel(
             val files = repository.getFiles(taskId)
             val peers = repository.getPeers(taskId)
             val logs = repository.engineManager.readRecentEngineLogLines(80)
+            val snapshot = repository.getTorrentStatus(taskId)
+            val trackers = snapshot?.trackers.orEmpty()
             if (_uiState.value.activeDetailId == taskId) {
                 _uiState.value = _uiState.value.copy(
                     files = files,
                     peers = peers,
                     logs = logs,
+                    trackers = trackers,
+                    torrentSnapshot = snapshot,
                     loading = false,
                 )
+            }
+        }
+    }
+
+    fun updateTorrentTrackers(id: String, rawTrackersText: String) {
+        viewModelScope.launch {
+            val parsed = TrackerManager.parseTrackerList(rawTrackersText)
+            val result = repository.updateTorrentTrackers(id, parsed)
+            if (result.isSuccess) {
+                refreshDetails(id)
+                _events.emit(DetailsEvent.Message("Updated ${parsed.size} trackers"))
+            } else {
+                _events.emit(DetailsEvent.Message(result.exceptionOrNull()?.message ?: "Failed to update trackers"))
+            }
+        }
+    }
+
+    fun forceReannounce(id: String) {
+        viewModelScope.launch {
+            val result = repository.forceReannounceTorrent(id)
+            if (result.isSuccess) {
+                refreshDetails(id)
+                _events.emit(DetailsEvent.Message("Tracker reannounce requested"))
+            } else {
+                _events.emit(DetailsEvent.Message(result.exceptionOrNull()?.message ?: "Reannounce failed"))
+            }
+        }
+    }
+
+    fun forceRecheck(id: String) {
+        viewModelScope.launch {
+            val result = repository.forceRecheckTorrent(id)
+            if (result.isSuccess) {
+                refreshDetails(id)
+                _events.emit(DetailsEvent.Message("Recheck started"))
+            } else {
+                _events.emit(DetailsEvent.Message(result.exceptionOrNull()?.message ?: "Recheck not supported by aria2c"))
             }
         }
     }
