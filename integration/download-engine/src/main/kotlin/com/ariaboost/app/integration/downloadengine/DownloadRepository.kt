@@ -468,7 +468,7 @@ class DownloadRepository(
                         val merged = TrackerManager.mergeTrackers(existingTrackers, parsedMagnet.trackers)
                         torrentAdapter.updateTrackers(gid, merged)
                     }
-                    return duplicate.id
+                    return Result.success(duplicate.id)
                 }
                 throw IllegalStateException("Torrent is already in your queue (${duplicate.fileName}).")
             }
