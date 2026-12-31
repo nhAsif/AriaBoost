@@ -567,20 +567,36 @@ class DownloadRepository(
             null
         }
         val mirrors = runCatching { json.decodeFromString<List<String>>(entity.mirrorsJson) }.getOrDefault(emptyList())
+        val useSaf = !entity.hiddenFile && !entity.safTreeUri.isNullOrBlank()
+        val staging = if (useSaf) {
+            entity.stagingDir?.let { File(it).apply { mkdirs() } } ?: stagingDirForTask(entity.id)
+        } else {
+            null
+        }
+        val targetDir = when {
+            entity.hiddenFile -> privateDownloadDir().absolutePath
+            useSaf && staging != null -> staging.absolutePath
+            else -> entity.saveDir
+        }
+        val isFreshRestart = entity.status == DownloadStatus.COMPLETE.name || (useSaf && entity.stagingDir == null)
         val req = AddDownloadRequest(
             url = entity.url,
             mirrors = mirrors,
             fileName = entity.fileName,
-            saveDir = entity.stagingDir ?: entity.saveDir,
+            saveDir = targetDir,
             safTreeUri = entity.safTreeUri,
             connections = entity.connections,
             maxSpeedBytesPerSec = entity.maxSpeedBytesPerSec,
+            uploadLimitBytesPerSec = entity.uploadLimitBytesPerSec,
             headers = secrets?.headers.orEmpty(),
             cookie = secrets?.cookie.orEmpty(),
             referer = secrets?.referer.orEmpty(),
             userAgent = secrets?.userAgent.orEmpty(),
             httpUser = secrets?.httpUser.orEmpty(),
             httpPass = secrets?.httpPass.orEmpty(),
+            retryEnabled = entity.retryEnabled,
+            retryCount = entity.retryCount,
+            hiddenFile = entity.hiddenFile,
             kind = kind,
         )
         val client = ensureEngine()
@@ -590,14 +606,19 @@ class DownloadRepository(
         }
         val uris = (listOf(req.url) + mirrors).filter { it.isNotBlank() && DownloadUtils.isAllowedScheme(it) }
         if (uris.isEmpty()) return
-        val newGid = client.addUri(uris, buildAria2OptionsFromRequest(req, entity.stagingDir ?: entity.saveDir))
+        val newGid = client.addUri(uris, buildAria2OptionsFromRequest(req, targetDir))
         dao.update(
             entity.copy(
                 aria2Gid = newGid,
                 url = req.url,
+                stagingDir = staging?.absolutePath,
                 status = DownloadStatus.QUEUED.name,
+                completedBytes = if (isFreshRestart) 0L else entity.completedBytes,
+                downloadSpeed = 0L,
+                uploadSpeed = 0L,
                 errorCode = null,
                 errorMessage = null,
+                completedAt = if (isFreshRestart) null else entity.completedAt,
                 updatedAt = System.currentTimeMillis(),
             ),
         )
