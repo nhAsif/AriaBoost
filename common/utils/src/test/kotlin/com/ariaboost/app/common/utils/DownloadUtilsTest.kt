@@ -71,7 +71,7 @@ class DownloadUtilsTest {
             includeActiveTimeInEta = true,
         )
         assertTrue(text.startsWith("50%"))
-        assertTrue(text.contains("800.0 Kbps"))
+        assertTrue(text.contains("800 Kbps"))
         assertTrue(text.contains("5s (12s)"))
 
         assertEquals("movie.mkv", DownloadUtils.replaceOrAppendExtension("movie.mp4", ".mkv"))
