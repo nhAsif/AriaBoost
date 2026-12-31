@@ -11,6 +11,18 @@ enum class FilenameConflictMode(val label: String) {
     OVERWRITE("Overwrite"),
 }
 
+enum class VibrationMode(val label: String) {
+    NONE("None"),
+    SUCCESS("Success only"),
+    FAILURE("Failure only"),
+    BOTH("Success & failure"),
+}
+
+enum class RowIconAction(val label: String) {
+    EXPAND_FILENAME("Expand/collapse filename"),
+    SELECT_ROW("Select row"),
+}
+
 enum class UserAgentPreset(val label: String, val userAgent: String) {
     DEFAULT("Default", ""),
     CHROME_ANDROID("Chrome Android", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"),
@@ -56,9 +68,51 @@ data class AppSettings(
     val defaultUserAgentPreset: UserAgentPreset = UserAgentPreset.DEFAULT,
     val customUserAgent: String = "",
     val filenameConflictMode: FilenameConflictMode = FilenameConflictMode.AUTO_RENAME,
+    // Phase 2: Queue UI, tabs, progress bar & chrome
+    val visibleTabsCsv: String = "ALL,DOWNLOADING,FINISHED,ERROR,SCHEDULED",
+    val showTabCounts: Boolean = true,
+    val pullToRefreshEnabled: Boolean = true,
+    val rowIconAction: RowIconAction = RowIconAction.SELECT_ROW,
+    val showProgressChunks: Boolean = true,
+    val progressTextTemplate: String = "{percent}  {size}  {speed}  {eta}",
+    val progressBarHeightDp: Int = 8,
+    val speedUnitBitsPerSecond: Boolean = false,
+    val showActiveTimeInEta: Boolean = false,
+    val showFullFilenameInBar: Boolean = false,
+    val bottomDockedProgressBar: Boolean = false,
+    val showBrowserFab: Boolean = false,
+    val swapFabPositions: Boolean = false,
+    val hideHelpButtons: Boolean = false,
+    // Phase 2: Download editor & skip-editor / smart capture
+    val advancedOptionsDefaultOpen: Boolean = false,
+    val skipDownloadEditor: Boolean = false,
+    val autoStartOnSkipEditor: Boolean = true,
+    val showDialogWhenUnknownSize: Boolean = false,
+    val showDialogWhenNotWifi: Boolean = false,
+    val showDialogWhenLargeFile: Boolean = false,
+    val largeFileThresholdMb: Int = 100,
+    val showDialogWhenPasswordProtected: Boolean = false,
+    val showDialogWhenTorrent: Boolean = false,
+    val autoOpenHtmlPage: Boolean = false,
+    val browserSkipEditorEnabled: Boolean = false,
+    val clipboardMonitorEnabled: Boolean = false,
+    val clipboardCaptureAllValidUrls: Boolean = true,
+    val clipboardExcludedExtensions: String = "jpg,jpeg,png,gif,webp,svg,ico,css,js",
+    val clipboardVibrationMode: VibrationMode = VibrationMode.SUCCESS,
+    val suppressCaptureToasts: Boolean = false,
+    val persistentClipboardNotification: Boolean = false,
+    // Phase 2: External URL interception
+    val downloaderUrlHandlerEnabled: Boolean = true,
 ) {
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()
         else -> defaultUserAgentPreset.userAgent
     }
+
+    fun visibleTabNames(): Set<String> = visibleTabsCsv
+        .split(',')
+        .map { it.trim().uppercase() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+        .ifEmpty { setOf("ALL", "DOWNLOADING", "FINISHED", "ERROR") }
 }
