@@ -68,6 +68,15 @@ object DownloadUtils {
         return name.ifBlank { fallback }
     }
 
+    private val contentDispositionFilenameStarRegex = Regex(
+        """filename\*\s*=\s*(?:[A-Za-z0-9-]+'[^']*')?([^;\r\n]+)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val contentDispositionFilenameRegex = Regex(
+        """filename\s*=\s*(?:"([^"]*)"|([^;\r\n]+))""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun extractFilenameFromUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
         if (trimmed.startsWith("magnet:", ignoreCase = true)) {
@@ -75,7 +84,7 @@ object DownloadUtils {
             val dn = query.split('&')
                 .firstOrNull { it.startsWith("dn=", ignoreCase = true) }
                 ?.substringAfter('=')
-            val decoded = dn?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+            val decoded = dn?.let { safeUrlDecode(it) }
             if (!decoded.isNullOrBlank()) return sanitizeFilename(decoded, "magnet-download")
             val xt = query.split('&')
                 .firstOrNull { it.startsWith("xt=", ignoreCase = true) }
@@ -83,12 +92,68 @@ object DownloadUtils {
                 ?.take(8)
             return if (!xt.isNullOrBlank()) "torrent-$xt" else "magnet-download"
         }
-        val path = runCatching { URI(trimmed).path }.getOrNull()
+
+        val query = trimmed.substringAfter('?', "").substringBefore('#')
+        if (query.isNotEmpty()) {
+            val queryParams = parseQueryParams(query)
+            val disposition = queryParams["response-content-disposition"]
+                ?: queryParams["content-disposition"]
+            if (!disposition.isNullOrBlank()) {
+                extractFilenameFromContentDisposition(disposition)?.let { return it }
+            }
+            val pathPart = runCatching { URI(trimmed).rawPath }.getOrNull()
+                ?: trimmed.substringBefore('?').substringBefore('#')
+            val pathSegment = pathPart.substringAfterLast('/')
+            if (pathSegment.isBlank() || !pathSegment.contains('.')) {
+                val queryFileName = queryParams["filename"]
+                    ?: queryParams["file"]
+                    ?: queryParams["name"]
+                if (!queryFileName.isNullOrBlank()) {
+                    return sanitizeFilename(queryFileName, "download")
+                }
+            }
+        }
+
+        val rawPath = runCatching { URI(trimmed).rawPath }.getOrNull()
             ?: trimmed.substringBefore('?').substringBefore('#')
-        val candidate = path.substringAfterLast('/')
-        val decoded = runCatching { URLDecoder.decode(candidate, "UTF-8") }.getOrDefault(candidate)
+        val candidate = rawPath.substringAfterLast('/')
+        // Preserve literal '+' in URL paths; spaces in paths are encoded as %20.
+        val decoded = safeUrlDecode(candidate.replace("+", "%2B"))
         return sanitizeFilename(decoded, "download")
     }
+
+    private fun extractFilenameFromContentDisposition(rawDisposition: String): String? {
+        val starMatch = contentDispositionFilenameStarRegex.find(rawDisposition)
+            ?.groupValues?.getOrNull(1)?.trim()?.trim('"')
+        if (!starMatch.isNullOrBlank()) {
+            return sanitizeFilename(safeUrlDecode(starMatch), fallback = "").ifEmpty { null }
+        }
+        val plainMatch = contentDispositionFilenameRegex.find(rawDisposition)
+        val rawName = plainMatch?.groupValues?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+            ?: plainMatch?.groupValues?.getOrNull(2)?.trim()
+        if (!rawName.isNullOrBlank()) {
+            return sanitizeFilename(rawName, fallback = "").ifEmpty { null }
+        }
+        return null
+    }
+
+    private fun parseQueryParams(rawQuery: String): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        for (pair in rawQuery.split('&')) {
+            if (pair.isEmpty()) continue
+            val eq = pair.indexOf('=')
+            if (eq <= 0) continue
+            val key = safeUrlDecode(pair.substring(0, eq)).lowercase(Locale.US)
+            val value = safeUrlDecode(pair.substring(eq + 1))
+            if (value.isNotEmpty()) {
+                result[key] = value
+            }
+        }
+        return result
+    }
+
+    private fun safeUrlDecode(value: String): String =
+        runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
 
     fun formatBytes(bytes: Long): String {
         if (bytes <= 0L) return "0 B"

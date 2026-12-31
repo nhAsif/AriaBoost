@@ -25,17 +25,50 @@ object IncomingIntentParser {
     const val EXTRA_URL_LIST_DIR = "url_list_delimited.dir"
     const val EXTRA_HEADERS = "headers"
 
+    // Priority order matches 1DM+ Downloader.smali filename extra lookup.
+    private val fileNameExtraKeys = listOf(
+        "extra_filename",
+        "com.android.extra.filename",
+        "filename",
+        "song",
+        "title",
+        Intent.EXTRA_TEXT,
+        Intent.EXTRA_SUBJECT,
+        "text",
+    )
+    private val urlPrefixes = listOf(
+        "http://",
+        "https://",
+        "ftp://",
+        "sftp://",
+        "magnet:",
+        "1dmdownload:",
+        "idmdownload:",
+    )
+
     private val customSchemes = listOf("1dmdownload://", "idmdownload://", "1dmdownload:", "idmdownload:")
     private val lineSplitRegex = Regex("\\r?\\n")
     private val whitespaceRegex = Regex("\\s+")
 
     fun parseIntent(intent: Intent?): List<ParsedIncomingDownload> {
         if (intent == null) return emptyList()
+        val extras = readStringExtrasCaseInsensitive(intent)
         val dataUri = intent.data?.toString()
-        val sharedText = if (intent.action == Intent.ACTION_SEND) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)
-        } else {
-            intent.getStringExtra(Intent.EXTRA_TEXT)
+        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: extras[Intent.EXTRA_TEXT.lowercase(Locale.US)]
+        val headersJson = extras["extra_headers"]
+            ?: extras[EXTRA_HEADERS]
+        val referer = extras["extra_referer"]
+            ?: extras["referer"]
+            ?: extras["referrer"]
+            ?: ""
+        val extraHeaders = buildList {
+            (extras["extra_useragent"] ?: extras["user-agent"] ?: extras["useragent"])
+                ?.takeIf { it.isNotBlank() }
+                ?.let { add("User-Agent: ${it.trim()}") }
+            (extras["extra_cookies"] ?: extras["cookies"] ?: extras["cookie"])
+                ?.takeIf { it.isNotBlank() }
+                ?.let { add("Cookie: ${it.trim()}") }
         }
         return parseRaw(
             dataUri = dataUri,
@@ -43,8 +76,10 @@ object IncomingIntentParser {
             urlListDelimited = intent.getStringExtra(EXTRA_URL_LIST_DELIMITED),
             fileNameListDelimited = intent.getStringExtra(EXTRA_URL_LIST_FILENAME),
             dirListDelimited = intent.getStringExtra(EXTRA_URL_LIST_DIR),
-            headersJson = intent.getStringExtra(EXTRA_HEADERS),
-            referer = intent.getStringExtra("referer").orEmpty(),
+            headersJson = headersJson,
+            referer = referer,
+            extras = extras,
+            extraHeaders = extraHeaders,
         )
     }
 
@@ -56,8 +91,11 @@ object IncomingIntentParser {
         dirListDelimited: String? = null,
         headersJson: String? = null,
         referer: String? = null,
+        extras: Map<String, String> = emptyMap(),
+        extraHeaders: List<String> = emptyList(),
     ): List<ParsedIncomingDownload> {
-        val parsedHeaders = parseHeadersJson(headersJson)
+        val normalizedExtras = extras.entries.associate { (k, v) -> k.lowercase(Locale.US) to v }
+        val parsedHeaders = parseHeadersJson(headersJson) + extraHeaders
         val resolvedReferer = referer?.trim().takeUnless { it.isNullOrEmpty() }
             ?: findRefererHeader(parsedHeaders)
 
@@ -81,10 +119,12 @@ object IncomingIntentParser {
 
         if (!dataUri.isNullOrBlank()) {
             val normalized = unwrapAndValidate(dataUri) ?: return emptyList()
+            val explicitFileName = fileNameListDelimited?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: resolveFileNameFromExtras(normalizedExtras, normalized)
             return listOf(
                 ParsedIncomingDownload(
                     url = normalized,
-                    fileName = fileNameListDelimited?.trim().orEmpty(),
+                    fileName = explicitFileName,
                     saveDir = dirListDelimited?.trim().orEmpty(),
                     headers = parsedHeaders,
                     referer = resolvedReferer,
@@ -99,6 +139,7 @@ object IncomingIntentParser {
                 return listOf(
                     ParsedIncomingDownload(
                         url = direct,
+                        fileName = resolveFileNameFromExtras(normalizedExtras, direct),
                         headers = parsedHeaders,
                         referer = resolvedReferer,
                         kind = classifyKind(direct),
@@ -112,6 +153,7 @@ object IncomingIntentParser {
             return listOf(
                 ParsedIncomingDownload(
                     url = extracted,
+                    fileName = resolveFileNameFromExtras(normalizedExtras, extracted),
                     headers = parsedHeaders,
                     referer = resolvedReferer,
                     kind = classifyKind(extracted),
@@ -120,6 +162,42 @@ object IncomingIntentParser {
         }
 
         return emptyList()
+    }
+
+    private fun readStringExtrasCaseInsensitive(intent: Intent): Map<String, String> {
+        val bundle = runCatching { intent.extras }.getOrNull() ?: return emptyMap()
+        val keys = runCatching { bundle.keySet() }.getOrNull() ?: return emptyMap()
+        val result = LinkedHashMap<String, String>(keys.size)
+        for (key in keys) {
+            if (key.isNullOrBlank()) continue
+            val value = runCatching { bundle.get(key) }.getOrNull()
+            val text = when (value) {
+                is String -> value
+                is CharSequence -> value.toString()
+                else -> continue
+            }
+            val trimmed = text.trim()
+            if (trimmed.isNotEmpty()) {
+                result[key.lowercase(Locale.US)] = trimmed
+            }
+        }
+        return result
+    }
+
+    private fun resolveFileNameFromExtras(extras: Map<String, String>, url: String): String {
+        if (extras.isEmpty()) return ""
+        for (key in fileNameExtraKeys) {
+            val raw = extras[key.lowercase(Locale.US)]?.trim() ?: continue
+            if (raw.isEmpty()) continue
+            if (raw.equals(url, ignoreCase = true)) continue
+            val lower = raw.lowercase(Locale.US)
+            if (urlPrefixes.any { lower.startsWith(it) }) continue
+            // Skip plain text that looks like a share message containing a URL.
+            if (raw.contains("://")) continue
+            val sanitized = DownloadUtils.sanitizeFilename(raw, fallback = "")
+            if (sanitized.isNotEmpty()) return sanitized
+        }
+        return ""
     }
 
     fun unwrapAndValidate(rawInput: String): String? {

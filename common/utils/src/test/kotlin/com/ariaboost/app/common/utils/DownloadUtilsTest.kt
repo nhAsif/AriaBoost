@@ -49,6 +49,21 @@ class DownloadUtilsTest {
     }
 
     @Test
+    fun extractsFilenameFromQueryAndContentDisposition() {
+        val s3 = "https://cdn.example.com/object-id?response-content-disposition=attachment%3B%20filename%3D%22Release%20v1.2.zip%22&X-Amz-Signature=abc"
+        assertEquals("Release v1.2.zip", DownloadUtils.extractFilenameFromUrl(s3))
+
+        val star = "https://cdn.example.com/dl?response-content-disposition=attachment%3B%20filename*%3DUTF-8''my%2520file.apk"
+        assertEquals("my file.apk", DownloadUtils.extractFilenameFromUrl(star))
+
+        val queryName = "https://example.com/download?filename=report.pdf&token=xyz"
+        assertEquals("report.pdf", DownloadUtils.extractFilenameFromUrl(queryName))
+
+        val plusInPath = "https://example.com/files/app+v2%20final.apk"
+        assertEquals("app+v2 final.apk", DownloadUtils.extractFilenameFromUrl(plusInPath))
+    }
+
+    @Test
     fun formatsBytesSpeedAndEta() {
         assertEquals("0 B", DownloadUtils.formatBytes(0))
         assertEquals("1.5 MB", DownloadUtils.formatBytes(1_572_864))

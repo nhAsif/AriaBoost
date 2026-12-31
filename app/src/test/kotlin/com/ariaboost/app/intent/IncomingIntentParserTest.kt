@@ -108,6 +108,37 @@ class IncomingIntentParserTest {
     }
 
     @Test
+    fun resolvesFileNameFrom1dmCompatibleExtrasInPriorityOrder() {
+        val byExtraFilename = IncomingIntentParser.parseRaw(
+            dataUri = "https://cdn.example.com/blob/12345",
+            extras = mapOf(
+                "extra_filename" to "preferred.zip",
+                "com.android.extra.filename" to "secondary.zip",
+                "title" to "fallback-title.zip",
+            ),
+        )
+        assertEquals("preferred.zip", byExtraFilename.first().fileName)
+
+        val byAndroidExtra = IncomingIntentParser.parseRaw(
+            dataUri = "https://cdn.example.com/blob/12345",
+            extras = mapOf(
+                "COM.ANDROID.EXTRA.FILENAME" to "browser-name.apk",
+                "filename" to "generic.apk",
+            ),
+        )
+        assertEquals("browser-name.apk", byAndroidExtra.first().fileName)
+
+        val ignoresUrlLikeExtras = IncomingIntentParser.parseRaw(
+            dataUri = "https://cdn.example.com/blob/12345",
+            extras = mapOf(
+                "title" to "https://cdn.example.com/blob/12345",
+                "android.intent.extra.SUBJECT" to "archive-from-subject.tar.gz",
+            ),
+        )
+        assertEquals("archive-from-subject.tar.gz", ignoresUrlLikeExtras.first().fileName)
+    }
+
+    @Test
     fun rejectsDisallowedAndMalformedSchemes() {
         val rejected = listOf(
             "javascript:alert(1)",
