@@ -109,5 +109,15 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="com.ariaboost.app.component.scheduler.SchedulerReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.ariaboost.app.action.SCHEDULER_START" />
+                <action android:name="com.ariaboost.app.action.SCHEDULER_STOP" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
