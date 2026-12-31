@@ -15,6 +15,7 @@ import com.ariaboost.app.di.ViewModelModule
 import com.ariaboost.app.intent.IncomingIntentParser
 import com.ariaboost.app.feature.details.DetailsViewModel
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
+import com.ariaboost.app.feature.grabber.GrabberViewModel
 import com.ariaboost.app.feature.onboarding.OnboardingViewModel
 import com.ariaboost.app.feature.settings.SettingsViewModel
 import com.ariaboost.app.navigation.AriaBoostRoot
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var downloadsViewModel: DownloadsViewModel
     private lateinit var detailsViewModel: DetailsViewModel
     private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var grabberViewModel: GrabberViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
         downloadsViewModel = ViewModelProvider(this, vmModule.downloadsFactory())[DownloadsViewModel::class.java]
         detailsViewModel = ViewModelProvider(this, vmModule.detailsFactory())[DetailsViewModel::class.java]
         settingsViewModel = ViewModelProvider(this, vmModule.settingsFactory())[SettingsViewModel::class.java]
+        grabberViewModel = ViewModelProvider(this, vmModule.grabberFactory())[GrabberViewModel::class.java]
 
         handleIncomingIntent(intent)
 
@@ -52,8 +55,12 @@ class MainActivity : ComponentActivity() {
                     downloadsViewModel = downloadsViewModel,
                     detailsViewModel = detailsViewModel,
                     settingsViewModel = settingsViewModel,
+                    grabberViewModel = grabberViewModel,
                     scheduleConfigFlow = app.container.scheduleConfigDao.observeConfig(),
                     onSaveScheduleConfig = { cfg -> app.container.saveScheduleConfig(cfg) },
+                    onEnqueueBatch = { config, template ->
+                        app.container.enqueueBatch(config, template)
+                    },
                 )
             }
         }

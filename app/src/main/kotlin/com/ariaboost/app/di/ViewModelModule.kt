@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import com.ariaboost.app.feature.details.DetailsViewModel
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
+import com.ariaboost.app.feature.grabber.GrabberViewModel
 import com.ariaboost.app.feature.onboarding.OnboardingViewModel
 import com.ariaboost.app.feature.settings.SettingsViewModel
 
@@ -22,4 +23,7 @@ class ViewModelModule(
 
     fun downloadsFactory(): ViewModelProvider.Factory =
         DownloadsViewModel.Factory(context, container.repository)
+
+    fun grabberFactory(): ViewModelProvider.Factory =
+        GrabberViewModel.Factory(container.repository, container.cloudAuthStore)
 }

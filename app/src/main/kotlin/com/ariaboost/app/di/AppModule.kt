@@ -3,8 +3,12 @@ package com.ariaboost.app.di
 import android.content.Context
 import android.content.Intent
 import com.ariaboost.app.MainActivity
+import com.ariaboost.app.component.downloads.AddDownloadRequest
 import com.ariaboost.app.component.downloads.DownloadDatabase
 import com.ariaboost.app.component.downloads.ScheduleConfigEntity
+import com.ariaboost.app.component.extractors.BatchPatternConfig
+import com.ariaboost.app.component.extractors.BatchUrlGenerator
+import com.ariaboost.app.component.extractors.CloudAuthStore
 import com.ariaboost.app.component.engine.Aria2ProcessManager
 import com.ariaboost.app.component.scheduler.AutomationRunner
 import com.ariaboost.app.component.scheduler.OldLinksCleanupWorker
@@ -31,6 +35,7 @@ class AppContainer(
 ) {
     val engineManager: Aria2ProcessManager = Aria2ProcessManager(context)
     val settingsStore: SettingsDataStore = SettingsDataStore(context)
+    val cloudAuthStore: CloudAuthStore = CloudAuthStore(context)
     val databaseDao = DownloadDatabase.getDao(context)
     val scheduleConfigDao = DownloadDatabase.getScheduleConfigDao(context)
     val repository: DownloadRepository = DownloadRepository(
@@ -127,5 +132,15 @@ class AppContainer(
     suspend fun saveScheduleConfig(config: ScheduleConfigEntity) {
         scheduleConfigDao.upsert(config)
         SchedulerAlarmManager.scheduleNext(context, config)
+    }
+
+    suspend fun enqueueBatch(config: BatchPatternConfig, template: AddDownloadRequest): Int {
+        var queued = 0
+        for (chunk in BatchUrlGenerator.generateChunked(config, maxItems = 10_000L)) {
+            for (url in chunk) {
+                repository.addDownload(template.copy(url = url, fileName = "")).onSuccess { queued++ }
+            }
+        }
+        return queued
     }
 }

@@ -143,6 +143,8 @@ fun DownloadsScreen(
     onOpenAddUrl: () -> Unit,
     onOpenAddMagnet: () -> Unit,
     onPickTorrentFile: () -> Unit,
+    onOpenBatchDownload: () -> Unit = {},
+    onOpenGrabber: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onRetryEngine: () -> Unit,
     onPauseSelected: () -> Unit,
@@ -291,6 +293,10 @@ fun DownloadsScreen(
                                         QueueMenuEntry("Start all", DesignR.drawable.ic_play) { onStartAll() },
                                         QueueMenuEntry("Pause all", DesignR.drawable.ic_pause) { onPauseAll() },
                                         QueueMenuEntry("Select all", DesignR.drawable.ic_select_all) { onSelectAll() },
+                                    ),
+                                    listOf(
+                                        QueueMenuEntry("Batch download", DesignR.drawable.ic_download) { onOpenBatchDownload() },
+                                        QueueMenuEntry("Link grabber", DesignR.drawable.ic_link) { onOpenGrabber() },
                                     ),
                                     listOf(
                                         QueueMenuEntry("Import downloads", DesignR.drawable.ic_import) { importDialogOpen = true },

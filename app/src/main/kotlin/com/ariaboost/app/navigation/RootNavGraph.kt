@@ -41,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import com.ariaboost.app.component.downloads.AddDownloadRequest
 import com.ariaboost.app.component.downloads.DownloadErrorAction
 import com.ariaboost.app.component.downloads.DownloadKind
 import com.ariaboost.app.component.downloads.ScheduleConfigEntity
+import com.ariaboost.app.component.extractors.BatchPatternConfig
 import com.ariaboost.app.feature.details.DetailsEvent
 import com.ariaboost.app.feature.details.DetailsScreen
 import com.ariaboost.app.feature.details.DetailsViewModel
@@ -52,6 +54,16 @@ import com.ariaboost.app.feature.downloads.AddSheetSeed
 import com.ariaboost.app.feature.downloads.DownloadsEvent
 import com.ariaboost.app.feature.downloads.DownloadsScreen
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
+import com.ariaboost.app.feature.grabber.BatchDownloadSheet
+import com.ariaboost.app.feature.grabber.CloudFolderPickerDialog
+import com.ariaboost.app.feature.grabber.DropboxTokenDialog
+import com.ariaboost.app.feature.grabber.GrabberDepthDialog
+import com.ariaboost.app.feature.grabber.GrabberEvent
+import com.ariaboost.app.feature.grabber.GrabberFilterDialog
+import com.ariaboost.app.feature.grabber.GrabberScreen
+import com.ariaboost.app.feature.grabber.GrabberViewModel
+import com.ariaboost.app.feature.grabber.MegaLoginDialog
+import com.ariaboost.app.feature.grabber.MultiPostDownloadDialog
 import com.ariaboost.app.feature.onboarding.OnboardingScreen
 import com.ariaboost.app.feature.onboarding.OnboardingViewModel
 import com.ariaboost.app.feature.scheduler.SchedulerScreen
@@ -69,12 +81,15 @@ fun AriaBoostRoot(
     downloadsViewModel: DownloadsViewModel,
     detailsViewModel: DetailsViewModel,
     settingsViewModel: SettingsViewModel,
+    grabberViewModel: GrabberViewModel,
     scheduleConfigFlow: Flow<ScheduleConfigEntity?> = emptyFlow(),
     onSaveScheduleConfig: suspend (ScheduleConfigEntity) -> Unit = {},
+    onEnqueueBatch: suspend (BatchPatternConfig, AddDownloadRequest) -> Int = { _, _ -> 0 },
 ) {
     val downloadsState by downloadsViewModel.uiState.collectAsState()
     val detailsState by detailsViewModel.uiState.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
+    val grabberState by grabberViewModel.uiState.collectAsState()
     val settings by settingsViewModel.settings.collectAsState()
     val hasLoaded by downloadsViewModel.hasLoaded.collectAsState()
     val allTasks by downloadsViewModel.allTasks.collectAsState()
@@ -85,6 +100,8 @@ fun AriaBoostRoot(
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showScheduler by rememberSaveable { mutableStateOf(false) }
+    var showGrabber by rememberSaveable { mutableStateOf(false) }
+    var showBatchSheet by rememberSaveable { mutableStateOf(false) }
     val scheduleConfig by scheduleConfigFlow.collectAsState(initial = ScheduleConfigEntity())
     val coroutineScope = rememberCoroutineScope()
 
@@ -183,6 +200,22 @@ fun AriaBoostRoot(
         }
     }
 
+    LaunchedEffect(Unit) {
+        grabberViewModel.events.collect { event ->
+            when (event) {
+                is GrabberEvent.Message -> snackbarHostState.showSnackbar(event.text)
+                is GrabberEvent.ExportText -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, event.title)
+                        putExtra(Intent.EXTRA_TEXT, event.content)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, event.title)) }
+                }
+            }
+        }
+    }
+
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val useTwoPane = adaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
         WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,
@@ -201,9 +234,10 @@ fun AriaBoostRoot(
     }
 
     BackHandler(
-        enabled = showScheduler || showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
+        enabled = showGrabber || showScheduler || showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
     ) {
         when {
+            showGrabber -> showGrabber = false
             showScheduler -> showScheduler = false
             showSettings -> showSettings = false
             downloadsState.selectedIds.isNotEmpty() -> downloadsViewModel.clearSelection()
@@ -223,7 +257,28 @@ fun AriaBoostRoot(
         Box(
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (showScheduler) {
+            if (showGrabber) {
+                GrabberScreen(
+                    state = grabberState,
+                    onBack = { showGrabber = false },
+                    onUrlChange = grabberViewModel::setUrlInput,
+                    onStartCrawl = { grabberViewModel.startCrawl() },
+                    onStopCrawl = grabberViewModel::stopCrawl,
+                    onSearchChange = grabberViewModel::updateSearchQuery,
+                    onSortChange = grabberViewModel::updateSort,
+                    onToggleSkipUrls = grabberViewModel::toggleSkipExistingUrls,
+                    onToggleSkipFiles = grabberViewModel::toggleSkipExistingFiles,
+                    onToggleItem = grabberViewModel::toggleItemSelection,
+                    onSelectAll = grabberViewModel::setAllVisibleSelected,
+                    onQueueSelected = grabberViewModel::queueSelectedItems,
+                    onExportText = grabberViewModel::exportLinksAsText,
+                    onExportJson = grabberViewModel::exportLinksAsJson,
+                    onOpenDepthDialog = { grabberViewModel.setShowDepthDialog(true) },
+                    onOpenFilterDialog = { grabberViewModel.setShowFilterDialog(true) },
+                    onOpenDropboxToken = { grabberViewModel.setShowDropboxTokenDialog(true) },
+                    onOpenMegaLogin = { grabberViewModel.setShowMegaLoginDialog(true) },
+                )
+            } else if (showScheduler) {
                 SchedulerScreen(
                     config = scheduleConfig ?: ScheduleConfigEntity(),
                     settings = settings,
@@ -330,6 +385,8 @@ fun AriaBoostRoot(
                                 ),
                             )
                         },
+                        onOpenBatchDownload = { showBatchSheet = true },
+                        onOpenGrabber = { showGrabber = true },
                         onOpenSettings = { showSettings = true },
                         onRetryEngine = downloadsViewModel::retryEngineStart,
                         onPauseSelected = downloadsViewModel::pauseSelected,
@@ -441,5 +498,75 @@ fun AriaBoostRoot(
 
     if (settingsState.showLicenses) {
         LicensesDialog(onDismiss = settingsViewModel::closeLicenses)
+    }
+
+    if (showBatchSheet) {
+        BatchDownloadSheet(
+            defaultConnections = settings.defaultConnections,
+            defaultFolderLabel = folderLabel,
+            defaultSafUri = settings.defaultSafTreeUri,
+            onPickFolder = { folderPickerLauncher.launch(null) },
+            onDismiss = { showBatchSheet = false },
+            onSubmitBatch = { config, template ->
+                showBatchSheet = false
+                coroutineScope.launch {
+                    val count = onEnqueueBatch(config, template)
+                    snackbarHostState.showSnackbar("Queued $count batch download${if (count == 1) "" else "s"}.")
+                }
+            },
+        )
+    }
+
+    if (grabberState.showDepthDialog) {
+        GrabberDepthDialog(
+            currentDepth = grabberState.maxDepth,
+            currentThreads = grabberState.threadCount,
+            onDismiss = { grabberViewModel.setShowDepthDialog(false) },
+            onConfirm = grabberViewModel::setDepthAndThreads,
+        )
+    }
+
+    if (grabberState.showFilterDialog) {
+        GrabberFilterDialog(
+            current = grabberState.filter,
+            onDismiss = { grabberViewModel.setShowFilterDialog(false) },
+            onApply = { updated ->
+                grabberViewModel.updateFilter { updated }
+                grabberViewModel.setShowFilterDialog(false)
+            },
+        )
+    }
+
+    if (grabberState.showDropboxTokenDialog) {
+        DropboxTokenDialog(
+            hasExistingToken = grabberState.hasDropboxToken,
+            onDismiss = { grabberViewModel.setShowDropboxTokenDialog(false) },
+            onSaveToken = grabberViewModel::saveDropboxToken,
+        )
+    }
+
+    if (grabberState.showMegaLoginDialog) {
+        MegaLoginDialog(
+            hasExistingSession = grabberState.hasMegaSession,
+            onDismiss = { grabberViewModel.setShowMegaLoginDialog(false) },
+            onSaveSession = grabberViewModel::saveMegaSession,
+        )
+    }
+
+    grabberState.cloudFolderDialog?.let { folder ->
+        CloudFolderPickerDialog(
+            folder = folder,
+            onDismiss = grabberViewModel::dismissCloudFolderDialog,
+            onConfirmEntries = grabberViewModel::queueCloudEntries,
+        )
+    }
+
+    grabberState.socialItemsDialog?.let { socialItems ->
+        MultiPostDownloadDialog(
+            platformLabel = grabberState.socialTitle,
+            items = socialItems,
+            onDismiss = grabberViewModel::dismissSocialDialog,
+            onConfirm = grabberViewModel::queueSocialItems,
+        )
     }
 }
