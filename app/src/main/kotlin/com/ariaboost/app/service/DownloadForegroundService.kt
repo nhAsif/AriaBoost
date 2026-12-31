@@ -10,6 +10,7 @@ import com.ariaboost.app.component.downloads.DownloadStatus
 import com.ariaboost.app.component.downloads.DownloadTask
 import com.ariaboost.app.component.system.DownloadNotificationHelper
 import com.ariaboost.app.component.system.NotificationTaskSummary
+import com.ariaboost.app.component.system.OverlayProgressController
 import com.ariaboost.app.component.system.PowerGuardManager
 import com.ariaboost.app.integration.downloadengine.DownloadRepository
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ class DownloadForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorJob: Job? = null
     private var powerGuard: PowerGuardManager? = null
+    private var overlayController: OverlayProgressController? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -34,14 +36,17 @@ class DownloadForegroundService : Service() {
             val repo = repositoryProvider?.invoke(applicationContext) ?: return@PowerGuardManager
             serviceScope.launch { repo.pauseAllActive() }
         }
+        overlayController = OverlayProgressController(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val repo = repositoryProvider?.invoke(applicationContext)
+        val initialSettings = repo?.settings?.value ?: com.ariaboost.app.component.settings.AppSettings()
         val initialNotif = DownloadNotificationHelper.buildProgressNotification(
             this,
             repo?.tasks?.value.orEmpty().map(DownloadTask::toNotificationSummary),
             repo?.globalStat?.value?.downloadSpeedBytesPerSec ?: 0L,
+            initialSettings,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -69,12 +74,16 @@ class DownloadForegroundService : Service() {
                     )
                     if (hasWork) {
                         idleCycles = 0
+                        val summaries = tasks.map(DownloadTask::toNotificationSummary)
                         DownloadNotificationHelper.updateProgressNotification(
                             applicationContext,
-                            tasks.map(DownloadTask::toNotificationSummary),
+                            summaries,
                             speed,
+                            s,
                         )
+                        overlayController?.update(summaries, speed, s)
                     } else {
+                        overlayController?.hide()
                         idleCycles++
                         if (idleCycles >= 3) {
                             repo.engineManager.saveSessionSafe()
@@ -100,6 +109,7 @@ class DownloadForegroundService : Service() {
 
     override fun onDestroy() {
         powerGuard?.releaseAll()
+        overlayController?.hide()
         val repo = repositoryProvider?.invoke(applicationContext)
         if (repo != null) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -126,4 +136,7 @@ internal fun DownloadTask.toNotificationSummary(): NotificationTaskSummary = Not
     isCopying = status == DownloadStatus.COPYING,
     isQueued = status == DownloadStatus.QUEUED,
     isPaused = status == DownloadStatus.PAUSED,
+    isComplete = status == DownloadStatus.COMPLETE,
+    isError = status == DownloadStatus.ERROR,
+    categoryName = category.name,
 )
