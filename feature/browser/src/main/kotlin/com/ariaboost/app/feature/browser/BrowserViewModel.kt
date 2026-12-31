@@ -195,6 +195,23 @@ class BrowserViewModel(
         )
     }
 
+    fun onWebViewProgress(tabId: String, progress: Int) {
+        viewModelScope.launch {
+            tabManager.updateTabMetadata(
+                tabId = tabId,
+                progress = progress.coerceIn(0, 100),
+                isLoading = progress in 1..99,
+            )
+        }
+    }
+
+    fun onWebViewTitle(tabId: String, title: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch {
+            tabManager.updateTabMetadata(tabId = tabId, title = title)
+        }
+    }
+
     fun loadUrlInActiveTab(rawInput: String) {
         val url = UrlFormatter.normalizeInput(rawInput, _settings.value.browserSearchEngineUrl)
         val active = tabManager.activeTab ?: return

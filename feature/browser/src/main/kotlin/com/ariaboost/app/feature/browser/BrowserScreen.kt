@@ -16,19 +16,26 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
@@ -274,6 +281,76 @@ fun BrowserScreen(
 
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        if (!settings.browserBottomAddressBar && !state.isFullscreenChromeHidden) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (state.isIncognito) {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                    )
+                                    .then(if (!settings.browserFullscreen) Modifier.statusBarsPadding() else Modifier),
+                            ) {
+                                addressBarContent()
+                                AnimatedVisibility(visible = state.isFindInPageActive) {
+                                    FindInPageBar(
+                                        query = state.findQuery,
+                                        matchIndex = state.findMatchIndex,
+                                        matchCount = state.findMatchCount,
+                                        onQueryChange = viewModel::updateFindQuery,
+                                        onPrev = { viewModel.findNext(false) },
+                                        onNext = { viewModel.findNext(true) },
+                                        onClose = { viewModel.setFindInPageActive(false) },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (!state.isFullscreenChromeHidden) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = settings.browserBottomMarginDp.dp),
+                            ) {
+                                if (settings.browserBottomAddressBar) {
+                                    AnimatedVisibility(visible = state.isFindInPageActive) {
+                                        FindInPageBar(
+                                            query = state.findQuery,
+                                            matchIndex = state.findMatchIndex,
+                                            matchCount = state.findMatchCount,
+                                            onQueryChange = viewModel::updateFindQuery,
+                                            onPrev = { viewModel.findNext(false) },
+                                            onNext = { viewModel.findNext(true) },
+                                            onClose = { viewModel.setFindInPageActive(false) },
+                                        )
+                                    }
+                                }
+                                if (!settings.browserShortcutStripVertical) {
+                                    ShortcutMenuStrip(
+                                        settings = settings,
+                                        tabCount = state.tabs.size,
+                                        capturedDownloadsCount = state.capturedDownloadCount,
+                                        onShortcutClick = { viewModel.handleShortcut(it, isSystemDark) },
+                                        onShortcutLongPress = { shortcut ->
+                                            if (shortcut == BrowserShortcut.BACK || shortcut == BrowserShortcut.FORWARD) {
+                                                viewModel.showUrlStackForActiveTab()
+                                            }
+                                        },
+                                    )
+                                }
+                                if (settings.browserBottomAddressBar) {
+                                    addressBarContent()
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
@@ -282,34 +359,9 @@ fun BrowserScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .padding(bottom = settings.browserBottomMarginDp.dp),
+                            .clipToBounds(),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (!settings.browserFullscreen) Modifier.statusBarsPadding() else Modifier,
-                                )
-                                .navigationBarsPadding(),
-                        ) {
-                            // Top address bar (if not bottom)
-                            AnimatedVisibility(visible = !settings.browserBottomAddressBar && !state.isFullscreenChromeHidden) {
-                                addressBarContent()
-                            }
-
-                            // Find in page bar
-                            AnimatedVisibility(visible = state.isFindInPageActive) {
-                                FindInPageBar(
-                                    query = state.findQuery,
-                                    matchIndex = state.findMatchIndex,
-                                    matchCount = state.findMatchCount,
-                                    onQueryChange = viewModel::updateFindQuery,
-                                    onPrev = { viewModel.findNext(false) },
-                                    onNext = { viewModel.findNext(true) },
-                                    onClose = { viewModel.setFindInPageActive(false) },
-                                )
-                            }
-
+                        Column(modifier = Modifier.fillMaxSize()) {
                             // Hand mode spacer pushes webpage down to reachable height
                             if (state.isHandModeActive) {
                                 val topGapDp = (configuration.screenHeightDp * (1f - settings.browserHandModeHeightPercent.coerceIn(30, 90) / 100f)).dp
@@ -329,17 +381,34 @@ fun BrowserScreen(
                             // Main WebView area + optional vertical shortcut strip
                             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 val activeTab = state.activeTab
-                                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                                    if (activeTab != null) {
+                                val isBlankPage = activeTab == null || activeTab.url.isBlank() || activeTab.url == "about:blank"
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                        .clipToBounds()
+                                        .background(MaterialTheme.colorScheme.surface),
+                                ) {
+                                    if (activeTab != null && !isBlankPage) {
                                         key(activeTab.id) {
                                             AndroidView(
-                                                modifier = Modifier.fillMaxSize(),
+                                                modifier = Modifier.fillMaxSize().clipToBounds(),
                                                 factory = {
                                                     val wv = viewModel.getOrCreateWebView(activeTab.id, isSystemDark)
                                                     (wv.parent as? ViewGroup)?.removeView(wv)
+                                                    wv.layoutParams = ViewGroup.LayoutParams(
+                                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                                    )
                                                     wv.webChromeClient = object : WebChromeClient() {
                                                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                                            // Progress handled cleanly via tab state when available
+                                                            viewModel.onWebViewProgress(activeTab.id, newProgress)
+                                                        }
+
+                                                        override fun onReceivedTitle(view: WebView?, title: String?) {
+                                                            if (!title.isNullOrBlank()) {
+                                                                viewModel.onWebViewTitle(activeTab.id, title)
+                                                            }
                                                         }
 
                                                         override fun onShowFileChooser(
@@ -371,6 +440,12 @@ fun BrowserScreen(
                                                 },
                                             )
                                         }
+                                    } else {
+                                        BrowserStartPage(
+                                            isIncognito = state.isIncognito,
+                                            onOpenUrl = viewModel::loadUrlInActiveTab,
+                                            onFocusAddressBar = { viewModel.setAddressBarFocused(true, "") },
+                                        )
                                     }
 
                                     // Edge reveal gesture strip when fullscreen chrome is hidden
@@ -403,26 +478,6 @@ fun BrowserScreen(
                                     )
                                 }
                             }
-
-                            // Horizontal shortcut strip
-                            if (!settings.browserShortcutStripVertical && !state.isFullscreenChromeHidden) {
-                                ShortcutMenuStrip(
-                                    settings = settings,
-                                    tabCount = state.tabs.size,
-                                    capturedDownloadsCount = state.capturedDownloadCount,
-                                    onShortcutClick = { viewModel.handleShortcut(it, isSystemDark) },
-                                    onShortcutLongPress = { shortcut ->
-                                        if (shortcut == BrowserShortcut.BACK || shortcut == BrowserShortcut.FORWARD) {
-                                            viewModel.showUrlStackForActiveTab()
-                                        }
-                                    },
-                                )
-                            }
-
-                            // Bottom address bar
-                            AnimatedVisibility(visible = settings.browserBottomAddressBar && !state.isFullscreenChromeHidden) {
-                                addressBarContent()
-                            }
                         }
 
                         // Optional Floating Download FAB & Switch-to-Home FAB
@@ -431,7 +486,7 @@ fun BrowserScreen(
                             Column(
                                 modifier = Modifier
                                     .align(fabAlignment)
-                                    .padding(horizontal = 16.dp, vertical = 72.dp),
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 if (settings.browserShowSwitchHomeFab) {
@@ -641,6 +696,76 @@ fun BrowserScreen(
                 TextButton(onClick = viewModel::dismissExternalAppPrompt) { Text("Stay here") }
             },
         )
+    }
+}
+
+@Composable
+private fun BrowserStartPage(
+    isIncognito: Boolean,
+    onOpenUrl: (String) -> Unit,
+    onFocusAddressBar: () -> Unit,
+) {
+    val quickLinks = listOf(
+        "DuckDuckGo" to "https://duckduckgo.com",
+        "Google" to "https://www.google.com",
+        "GitHub" to "https://github.com",
+        "Wikipedia" to "https://www.wikipedia.org",
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = painterResource(UiR.drawable.ic_browser),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = if (isIncognito) "Incognito Browser" else "AriaBoost Browser",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onFocusAddressBar)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(UiR.drawable.ic_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = "Search or enter URL",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            quickLinks.forEach { (label, url) ->
+                TextButton(onClick = { onOpenUrl(url) }) {
+                    Text(label)
+                }
+            }
+        }
     }
 }
 

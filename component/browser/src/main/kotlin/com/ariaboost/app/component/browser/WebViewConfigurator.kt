@@ -80,6 +80,9 @@ object WebViewConfigurator {
             BrowserDarkMode.ALWAYS_ON -> true
             BrowserDarkMode.ALWAYS_OFF -> false
         }
+        webView.setBackgroundColor(
+            if (shouldDarken) android.graphics.Color.parseColor("#121212") else android.graphics.Color.WHITE,
+        )
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             runCatching {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(ws, shouldDarken)
