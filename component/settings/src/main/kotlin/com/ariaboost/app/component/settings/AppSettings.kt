@@ -83,6 +83,87 @@ enum class TorrentEncryptionLevel(val label: String, val code: Int) {
     }
 }
 
+enum class BrowserDarkMode(val label: String, val code: Int) {
+    FOLLOW_THEME("Based on theme", 0),
+    ALWAYS_ON("Always ON", 1),
+    ALWAYS_OFF("Always OFF", 2);
+
+    companion object {
+        fun fromCode(code: Int): BrowserDarkMode =
+            entries.firstOrNull { it.code == code } ?: FOLLOW_THEME
+    }
+}
+
+enum class BackButtonEmptyStackAction(val label: String, val code: Int) {
+    DO_NOTHING("Do nothing", 0),
+    CLOSE_TAB_OR_EXIT("Close tab / exit browser", 1),
+    CLOSE_ALL_TABS_EXIT("Close all tabs & exit", 2),
+    REMEMBER_AND_EXIT("Remember tabs & exit", 3),
+    RETURN_TO_DOWNLOADS("Return to AriaBoost", 4);
+
+    companion object {
+        fun fromCode(code: Int): BackButtonEmptyStackAction =
+            entries.firstOrNull { it.code == code } ?: CLOSE_TAB_OR_EXIT
+    }
+}
+
+enum class BackButtonLongPressAction(val label: String, val code: Int) {
+    DEFAULT("Default", 0),
+    CLOSE_TAB("Close tab", 1),
+    CLOSE_OTHER_TABS("Close other tabs", 2),
+    CLOSE_ALL_TABS("Close all tabs", 3),
+    CLOSE_ALL_TABS_EXIT("Close all tabs & exit", 4),
+    REMEMBER_AND_EXIT("Remember tabs & exit", 5),
+    SHOW_URL_STACK("Show URL stack", 6),
+    RETURN_TO_DOWNLOADS("Return to AriaBoost", 7),
+    RELOAD_ALL_TABS("Reload all tabs", 8),
+    LOAD_ALL_LAZY_TABS("Load all lazy tabs", 9);
+
+    companion object {
+        fun fromCode(code: Int): BackButtonLongPressAction =
+            entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
+enum class UrlBoxDisplayMode(val label: String, val code: Int) {
+    DOMAIN("Domain", 0),
+    FULL_URL("Full URL", 1),
+    TITLE("Page title", 2),
+    URL_NO_SCHEME_WWW("URL without scheme/www", 3),
+    DOMAIN_NO_WWW("Domain without www", 4);
+
+    companion object {
+        fun fromCode(code: Int): UrlBoxDisplayMode =
+            entries.firstOrNull { it.code == code } ?: DOMAIN_NO_WWW
+    }
+}
+
+enum class BrowserPopupHandling(val label: String, val code: Int) {
+    DEFAULT("Default", 0),
+    ALLOW_ALL("Allow all", 1),
+    ASK_NEW_TAB("Ask before opening", 2),
+    OPEN_IN_CURRENT_TAB("Open in current tab", 3),
+    OPEN_IN_BACKGROUND("Open in background", 4),
+    BLOCK_ALL("Block all", 5);
+
+    companion object {
+        fun fromCode(code: Int): BrowserPopupHandling =
+            entries.firstOrNull { it.code == code } ?: ASK_NEW_TAB
+    }
+}
+
+enum class BrowserRenderingMode(val label: String, val code: Int) {
+    NORMAL("Normal", 0),
+    INVERTED("Inverted", 1),
+    GRAYSCALE("Grayscale", 2),
+    INVERTED_GRAYSCALE("Inverted grayscale", 3);
+
+    companion object {
+        fun fromCode(code: Int): BrowserRenderingMode =
+            entries.firstOrNull { it.code == code } ?: NORMAL
+    }
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
@@ -239,6 +320,79 @@ data class AppSettings(
     val torrentSeparateDiskThread: Boolean = true,
     val torrentHashMemoryPieceSizeBytes: Int = 4_194_304,
     val torrentMergeDiskWriteBufferBytes: Int = 1_048_576,
+    // Phase 6: Inbuilt Web Browser (1DM preference_general/display/accessibility/advanced)
+    val browserDisablePullRefresh: Boolean = false,
+    val browserDontSelectUrlOnClick: Boolean = false,
+    val browserShowDownloadFab: Boolean = false,
+    val browserShowSwitchHomeFab: Boolean = false,
+    val browserSwitchHomeFabLeft: Boolean = false,
+    val browserSkipEditorRowClick: Boolean = false,
+    val browserSkipEditorImageDownload: Boolean = false,
+    val browserUseServerFilenameForImage: Boolean = false,
+    val browserSkipEditorWebsiteDownload: Boolean = false,
+    val browserBlockImages: Boolean = false,
+    val browserJavaScriptEnabled: Boolean = true,
+    val browserColorMode: Boolean = false,
+    val browserTabReorderingEnabled: Boolean = true,
+    val browserRequestDesktopPersist: Boolean = false,
+    val browserSimpleHomepage: Boolean = false,
+    val browserHomeUrl: String = "about:blank",
+    val browserSearchEngineUrl: String = "https://duckduckgo.com/?q=%s",
+    val browserDarkMode: BrowserDarkMode = BrowserDarkMode.FOLLOW_THEME,
+    val browserDisableDarkModePreviewDialog: Boolean = false,
+    val browserSwapDrawers: Boolean = false,
+    val browserForceZoom: Boolean = false,
+    val browserShowTabNumberAndTotal: Boolean = false,
+    val browserShowPageLoadedTime: Boolean = true,
+    val browserFullscreen: Boolean = false,
+    val browserFullscreenEdgeSwipe: Boolean = false,
+    val browserWideViewport: Boolean = true,
+    val browserOverviewMode: Boolean = true,
+    val browserTextReflow: Boolean = false,
+    val browserTextSizePercent: Int = 100,
+    val browserBottomAddressBar: Boolean = false,
+    val browserReverseTabDrawerBottomBar: Boolean = true,
+    val browserMenuHeightPercent: Int = 75,
+    val browserAddressBarSwipeSwitchTabs: Boolean = true,
+    val browserExtraAddressBarIconSpacingDp: Int = 0,
+    val browserPageSwipeTabsMenu: Boolean = false,
+    val browserHandModeHeightPercent: Int = 60,
+    val browserBackButtonAction: BackButtonEmptyStackAction = BackButtonEmptyStackAction.CLOSE_TAB_OR_EXIT,
+    val browserBackButtonLongPressAction: BackButtonLongPressAction = BackButtonLongPressAction.DEFAULT,
+    val browserUseOldLongPressMethod: Boolean = false,
+    val browserLongPressMenuAsPopup: Boolean = true,
+    val browserUrlBoxDisplayMode: UrlBoxDisplayMode = UrlBoxDisplayMode.DOMAIN_NO_WWW,
+    val browserHandModeEnabled: Boolean = false,
+    val browserAskNewTabsOpen: Boolean = false,
+    val browserOpenNewTabsBackground: Boolean = false,
+    val browserForceSelectionCopyPaste: Boolean = false,
+    val browserPopupHandling: BrowserPopupHandling = BrowserPopupHandling.ASK_NEW_TAB,
+    val browserBottomMarginDp: Int = 0,
+    val browserShowTargetUrlInPopup: Boolean = true,
+    val browserTargetUrlMaxChars: Int = 128,
+    val browserIncognitoDefault: Boolean = false,
+    val browserDisableSwipeOpenDrawer: Boolean = false,
+    val browserShowTabClosedUndo: Boolean = true,
+    val browserTabClosedSnackbarDurationMs: Int = 4000,
+    val browserCloseTabAfterDownloadCapture: Boolean = false,
+    val browserAllowCookies: Boolean = true,
+    val browserIncognitoCookies: Boolean = true,
+    val browserRestoreTabsOnStart: Boolean = true,
+    val browserSafeBrowsingEnabled: Boolean = true,
+    val browserPauseJsOnBackgroundTab: Boolean = true,
+    val browserTextEncoding: String = "UTF-8",
+    val browserRenderingMode: BrowserRenderingMode = BrowserRenderingMode.NORMAL,
+    val browserOldPreviewUrlStyle: Boolean = false,
+    val browserWebViewDebuggingEnabled: Boolean = false,
+    val browserWebWorkerWarningEnabled: Boolean = true,
+    val browserOverrideSystemNavGesture: Boolean = false,
+    val browserShortcutStripCsv: String = "BACK,FORWARD,RELOAD,HOME,DOWNLOADS,TABS,MENU",
+    val browserShortcutStripVertical: Boolean = false,
+    val browserShortcutStripShowLabels: Boolean = false,
+    val browserAddressBarShortcutsCsv: String = "HOME,TABS,MENU",
+    val browserLauncherNormalEnabled: Boolean = false,
+    val browserLauncherIncognitoEnabled: Boolean = false,
+    val browserUrlHandlerEnabled: Boolean = false,
 ) {
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()
