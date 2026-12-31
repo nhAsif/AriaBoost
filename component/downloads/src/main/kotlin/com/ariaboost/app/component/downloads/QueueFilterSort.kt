@@ -20,7 +20,7 @@ object QueueFilterSort {
                 FilterTab.DOWNLOADING -> task.isInProgress || task.status == DownloadStatus.PAUSED
                 FilterTab.FINISHED -> task.status == DownloadStatus.COMPLETE
                 FilterTab.ERROR -> task.status == DownloadStatus.ERROR
-                FilterTab.SCHEDULED -> false // Populated when Phase 3 scheduler attaches schedule IDs.
+                FilterTab.SCHEDULED -> task.isScheduled
             }
             val catMatch = category == DownloadCategory.ALL || task.category == category
             val timeMatch = matchesTimeFilter(task.createdAt, timeFilter, nowMillis)

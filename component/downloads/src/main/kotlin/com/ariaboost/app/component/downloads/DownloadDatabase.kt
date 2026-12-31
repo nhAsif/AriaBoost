@@ -69,6 +69,8 @@ data class DownloadEntity(
     @ColumnInfo(defaultValue = "0") val averageSpeed: Long = 0L,
     @ColumnInfo(defaultValue = "0") val totalActiveTimeMs: Long = 0L,
     @ColumnInfo(defaultValue = "0") val customOrder: Int = 0,
+    @ColumnInfo(defaultValue = "0") val isScheduled: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL") val scheduleId: String? = null,
 )
 
 @Dao
@@ -115,6 +117,12 @@ interface DownloadDao {
     @Query("DELETE FROM downloads WHERE status = 'COMPLETE'")
     suspend fun deleteAllComplete()
 
+    @Query("DELETE FROM downloads WHERE createdAt < :cutoffMs AND (:onlyFinished = 0 OR status = 'COMPLETE')")
+    suspend fun deleteOlderThan(cutoffMs: Long, onlyFinished: Boolean): Int
+
+    @Query("UPDATE downloads SET isScheduled = :scheduled, scheduleId = :scheduleId, updatedAt = :updatedAt WHERE id IN (:ids)")
+    suspend fun updateScheduledBatch(ids: List<String>, scheduled: Boolean, scheduleId: String?, updatedAt: Long)
+
     @Query("DELETE FROM downloads")
     suspend fun deleteAll()
 }
@@ -125,8 +133,9 @@ interface DownloadDao {
         DomainPartLimitEntity::class,
         WebsiteDownloadLimitEntity::class,
         SavedHttpCredentialEntity::class,
+        ScheduleConfigEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class DownloadDatabase : RoomDatabase() {
@@ -134,6 +143,7 @@ abstract class DownloadDatabase : RoomDatabase() {
     abstract fun domainPartLimitDao(): DomainPartLimitDao
     abstract fun websiteDownloadLimitDao(): WebsiteDownloadLimitDao
     abstract fun savedHttpCredentialDao(): SavedHttpCredentialDao
+    abstract fun scheduleConfigDao(): ScheduleConfigDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -196,6 +206,49 @@ abstract class DownloadDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN isScheduled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE downloads ADD COLUMN scheduleId TEXT DEFAULT NULL")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `schedule_configs` (
+                        `id` TEXT NOT NULL,
+                        `enabled` INTEGER NOT NULL,
+                        `startHour` INTEGER NOT NULL,
+                        `startMinute` INTEGER NOT NULL,
+                        `stopEnabled` INTEGER NOT NULL,
+                        `stopHour` INTEGER NOT NULL,
+                        `stopMinute` INTEGER NOT NULL,
+                        `recurrenceType` TEXT NOT NULL,
+                        `interval` INTEGER NOT NULL,
+                        `daysOfWeekCsv` TEXT NOT NULL,
+                        `monthlyDay` INTEGER NOT NULL,
+                        `monthlyNthWeek` INTEGER NOT NULL,
+                        `monthlyWeekday` INTEGER NOT NULL,
+                        `endType` TEXT NOT NULL,
+                        `endMaxEvents` INTEGER NOT NULL,
+                        `endUntilEpochMs` INTEGER DEFAULT NULL,
+                        `eventsFired` INTEGER NOT NULL,
+                        `useAlarmClock` INTEGER NOT NULL,
+                        `wifiOnly` INTEGER NOT NULL,
+                        `switchWifiOnBeforeStart` INTEGER NOT NULL,
+                        `switchWifiOffAfterStop` INTEGER NOT NULL,
+                        `customRetryCount` INTEGER NOT NULL,
+                        `silentMode` INTEGER NOT NULL,
+                        `enableVibration` INTEGER NOT NULL,
+                        `enableSound` INTEGER NOT NULL,
+                        `ringtoneUri` TEXT NOT NULL,
+                        `speedLimitKbps` INTEGER NOT NULL,
+                        `lastTriggerEpochMs` INTEGER DEFAULT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         @Volatile
         private var instance: DownloadDatabase? = null
 
@@ -203,6 +256,7 @@ abstract class DownloadDatabase : RoomDatabase() {
         fun getDomainPartLimitDao(context: Context): DomainPartLimitDao = getInstance(context).domainPartLimitDao()
         fun getWebsiteDownloadLimitDao(context: Context): WebsiteDownloadLimitDao = getInstance(context).websiteDownloadLimitDao()
         fun getSavedHttpCredentialDao(context: Context): SavedHttpCredentialDao = getInstance(context).savedHttpCredentialDao()
+        fun getScheduleConfigDao(context: Context): ScheduleConfigDao = getInstance(context).scheduleConfigDao()
 
         fun getInstance(context: Context): DownloadDatabase {
             return instance ?: synchronized(this) {
@@ -211,7 +265,7 @@ abstract class DownloadDatabase : RoomDatabase() {
                     DownloadDatabase::class.java,
                     "ariaboost.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

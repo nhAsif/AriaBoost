@@ -503,6 +503,8 @@ class DownloadRepository(
             disableFileMove = effectiveRequest.disableFileMove,
             useSystemDownloader = effectiveRequest.useSystemDownloader,
             advanceMethod = effectiveRequest.advanceMethod,
+            isScheduled = effectiveRequest.isScheduled || s.schedulerAutoAddNewLinks,
+            scheduleId = effectiveRequest.scheduleId ?: if (s.schedulerAutoAddNewLinks) "default" else null,
             sequential = effectiveRequest.sequential,
             firstLastPieces = effectiveRequest.firstLastPieces,
             uploadLimitBytesPerSec = effectiveRequest.uploadLimitBytesPerSec,
@@ -987,6 +989,8 @@ class DownloadRepository(
         averageSpeed = averageSpeed,
         totalActiveTimeMs = totalActiveTimeMs,
         customOrder = customOrder,
+        isScheduled = isScheduled,
+        scheduleId = scheduleId,
     )
 
     private fun DownloadTask.toEntity(): DownloadEntity = DownloadEntity(
@@ -1041,7 +1045,59 @@ class DownloadRepository(
         averageSpeed = averageSpeed,
         totalActiveTimeMs = totalActiveTimeMs,
         customOrder = customOrder,
+        isScheduled = isScheduled,
+        scheduleId = scheduleId,
     )
+
+    suspend fun startScheduledDownloads(
+        scheduleId: String = "default",
+        speedLimitKbps: Int = 0,
+        customRetryCount: Int = 0,
+    ) {
+        val scheduled = tasks.value.filter {
+            it.isScheduled && (it.scheduleId == null || it.scheduleId == scheduleId) &&
+                (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR || it.status == DownloadStatus.QUEUED)
+        }
+        if (speedLimitKbps > 0) {
+            runCatching {
+                engineManager.rpcClient?.changeGlobalOption(
+                    mapOf("max-overall-download-limit" to "${speedLimitKbps}K"),
+                )
+            }
+        }
+        scheduled.forEach { task ->
+            if (customRetryCount > 0) {
+                val entity = dao.getById(task.id)
+                if (entity != null) {
+                    dao.update(entity.copy(retryCount = customRetryCount, retryEnabled = true))
+                }
+            }
+            if (task.status == DownloadStatus.ERROR) {
+                retryTask(task.id)
+            } else {
+                resumeTask(task.id)
+            }
+        }
+    }
+
+    suspend fun pauseScheduledDownloads(scheduleId: String = "default") {
+        val scheduled = tasks.value.filter {
+            it.isScheduled && (it.scheduleId == null || it.scheduleId == scheduleId) && it.isInProgress
+        }
+        scheduled.forEach { task -> pauseTask(task.id) }
+        val globalLimit = settings.value.globalDownloadLimitKbps
+        runCatching {
+            engineManager.rpcClient?.changeGlobalOption(
+                mapOf("max-overall-download-limit" to if (globalLimit > 0) "${globalLimit}K" else "0"),
+            )
+        }
+    }
+
+    suspend fun deleteOldLinks(days: Int, onlyFinished: Boolean): Int {
+        if (days <= 0) return 0
+        val cutoffMs = System.currentTimeMillis() - (days.toLong() * 86_400_000L)
+        return dao.deleteOlderThan(cutoffMs, onlyFinished)
+    }
 
     companion object {
         private const val TAG = "DownloadRepo"

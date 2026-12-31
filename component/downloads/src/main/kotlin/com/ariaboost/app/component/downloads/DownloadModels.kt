@@ -113,6 +113,8 @@ data class AddDownloadRequest(
     val firstLastPieces: Boolean = false,
     val usePageTitle: Boolean = false,
     val engineType: EngineType = EngineType.ARIA2,
+    val isScheduled: Boolean = false,
+    val scheduleId: String? = null,
 )
 
 data class DownloadTask(
@@ -166,6 +168,8 @@ data class DownloadTask(
     val averageSpeed: Long = 0L,
     val totalActiveTimeMs: Long = 0L,
     val customOrder: Int = 0,
+    val isScheduled: Boolean = false,
+    val scheduleId: String? = null,
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) (completedBytes.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
