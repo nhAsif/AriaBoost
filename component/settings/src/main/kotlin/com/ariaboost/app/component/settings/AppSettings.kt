@@ -23,6 +23,32 @@ enum class RowIconAction(val label: String) {
     SELECT_ROW("Select row"),
 }
 
+enum class AllDoneBehavior(val label: String, val code: Int) {
+    DEFAULT("Default (do nothing)", 1),
+    EXIT_SERVICE("Exit download service (if smart download disabled)", 2),
+    EXIT_UI_BACKGROUND("Exit app UI (if in background)", 3),
+    EXIT_UI_FORCED("Exit app UI (forced)", 4),
+    EXIT_UI_BG_AND_SERVICE("Exit app UI (background) + download service", 5),
+    EXIT_UI_FORCED_AND_SERVICE("Exit app UI (forced) + download service", 6);
+
+    companion object {
+        fun fromCode(code: Int): AllDoneBehavior =
+            entries.firstOrNull { it.code == code } ?: DEFAULT
+    }
+}
+
+enum class OverlayHorizontalAlign(val label: String) {
+    LEFT("Left"),
+    CENTER("Center"),
+    RIGHT("Right"),
+}
+
+enum class OverlayVerticalAlign(val label: String) {
+    TOP("Top"),
+    CENTER("Center"),
+    BOTTOM("Bottom"),
+}
+
 enum class UserAgentPreset(val label: String, val userAgent: String) {
     DEFAULT("Default", ""),
     CHROME_ANDROID("Chrome Android", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"),
@@ -103,6 +129,59 @@ data class AppSettings(
     val persistentClipboardNotification: Boolean = false,
     // Phase 2: External URL interception
     val downloaderUrlHandlerEnabled: Boolean = true,
+    // Phase 3: Notifications, Sound, Vibration, Toasts & Opt-outs
+    val notificationsEnabled: Boolean = true,
+    val suppressProgressWhenScreenOff: Boolean = false,
+    val hideNotificationsLockScreen: Boolean = false,
+    val showNotificationsLockScreenSilently: Boolean = false,
+    val closeAppOnExitClick: Boolean = false,
+    val showProgressBarInNotification: Boolean = true,
+    val showActionButtonsInNotification: Boolean = true,
+    val combineNotifications: Boolean = false,
+    val combineNotificationsDetailed: Boolean = true,
+    val combineNotificationsShowFilename: Boolean = false,
+    val autoClearNotifications: Boolean = false,
+    val disableToastDownloadAddedStarted: Boolean = false,
+    val showToastOnError: Boolean = false,
+    val showToastOnComplete: Boolean = false,
+    val soundEnabled: Boolean = false,
+    val soundRingtoneStart: String = "",
+    val soundRingtoneError: String = "content://settings/system/notification_sound",
+    val soundRingtoneComplete: String = "content://settings/system/notification_sound",
+    val soundRingtoneCompleteAll: String = "content://settings/system/notification_sound",
+    val vibrationEnabled: Boolean = false,
+    val vibrateStartMs: Int = 0,
+    val vibrateErrorMs: Int = 30,
+    val vibrateCompleteMs: Int = 20,
+    val vibrateCompleteAllMs: Int = 20,
+    val mutedNotificationTaskIdsCsv: String = "",
+    val mutedNotificationCategoriesCsv: String = "",
+    // Phase 3: Floating overlay notification window
+    val overlayEnabled: Boolean = false,
+    val overlayCombineNotifications: Boolean = false,
+    val overlayInfoFieldsCsv: String = "FILE_NAME,PERCENT,SPEED,ETA",
+    val overlayWidthDp: Int = 75,
+    val overlayHeightDp: Int = 30,
+    val overlayTextSizeSp: Int = 11,
+    val overlayTextColorHex: String = "#FFFFFF",
+    val overlayBackgroundColorHex: String = "#CCF46C36",
+    val overlayProgressBarColorHex: String = "#CC8CA638",
+    val overlayHorizontalAlign: OverlayHorizontalAlign = OverlayHorizontalAlign.LEFT,
+    val overlayVerticalAlign: OverlayVerticalAlign = OverlayVerticalAlign.TOP,
+    val overlayHorizontalOffsetPx: Int = 0,
+    val overlayVerticalOffsetPx: Int = 0,
+    val overlayDraggable: Boolean = true,
+    // Phase 3: Scheduler & Automation
+    val schedulerAutoAddNewLinks: Boolean = true,
+    val schedulerUseAlarmClock: Boolean = false,
+    val autoRemoveLinkAfterFinish: Boolean = false,
+    val autoMoveFilesAfterFinish: Boolean = false,
+    val autoMoveTargetSafTreeUri: String? = null,
+    val autoDeleteOldLinksDays: Int = 0,
+    val autoDeleteOldLinksOnlyFinished: Boolean = true,
+    val autoWifiOffOnAllFinish: Boolean = false,
+    val autoWifiOffOnlyWhenAllFinished: Boolean = false,
+    val allDoneBehavior: AllDoneBehavior = AllDoneBehavior.DEFAULT,
 ) {
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()
@@ -115,4 +194,23 @@ data class AppSettings(
         .filter { it.isNotEmpty() }
         .toSet()
         .ifEmpty { setOf("ALL", "DOWNLOADING", "FINISHED", "ERROR") }
+
+    fun mutedTaskIds(): Set<String> = mutedNotificationTaskIdsCsv
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+
+    fun mutedCategories(): Set<String> = mutedNotificationCategoriesCsv
+        .split(',')
+        .map { it.trim().uppercase() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+
+    fun overlayInfoFields(): Set<String> = overlayInfoFieldsCsv
+        .split(',')
+        .map { it.trim().uppercase() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+        .ifEmpty { setOf("PERCENT", "SPEED") }
 }

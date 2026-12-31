@@ -81,6 +81,59 @@ class SettingsDataStore(private val context: Context) {
         val SUPPRESS_CAPTURE_TOASTS = booleanPreferencesKey("suppress_capture_toasts")
         val PERSISTENT_CLIPBOARD_NOTIFICATION = booleanPreferencesKey("persistent_clipboard_notification")
         val DOWNLOADER_URL_HANDLER_ENABLED = booleanPreferencesKey("downloader_url_handler_enabled")
+        // Phase 3: Notifications
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val SUPPRESS_PROGRESS_SCREEN_OFF = booleanPreferencesKey("suppress_progress_screen_off")
+        val HIDE_NOTIFICATIONS_LOCK_SCREEN = booleanPreferencesKey("hide_notifications_lock_screen")
+        val SHOW_NOTIFICATIONS_LOCK_SCREEN_SILENTLY = booleanPreferencesKey("show_notifications_lock_screen_silently")
+        val CLOSE_APP_ON_EXIT_CLICK = booleanPreferencesKey("close_app_on_exit_click")
+        val SHOW_PROGRESS_BAR_NOTIFICATION = booleanPreferencesKey("show_progress_bar_notification")
+        val SHOW_ACTION_BUTTONS_NOTIFICATION = booleanPreferencesKey("show_action_buttons_notification")
+        val COMBINE_NOTIFICATIONS = booleanPreferencesKey("combine_notifications")
+        val COMBINE_NOTIFICATIONS_DETAILED = booleanPreferencesKey("combine_notifications_detailed")
+        val COMBINE_NOTIFICATIONS_SHOW_FILENAME = booleanPreferencesKey("combine_notifications_show_filename")
+        val AUTO_CLEAR_NOTIFICATIONS = booleanPreferencesKey("auto_clear_notifications")
+        val DISABLE_TOAST_ADDED_STARTED = booleanPreferencesKey("disable_toast_added_started")
+        val SHOW_TOAST_ON_ERROR = booleanPreferencesKey("show_toast_on_error")
+        val SHOW_TOAST_ON_COMPLETE = booleanPreferencesKey("show_toast_on_complete")
+        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val SOUND_RINGTONE_START = stringPreferencesKey("sound_ringtone_start")
+        val SOUND_RINGTONE_ERROR = stringPreferencesKey("sound_ringtone_error")
+        val SOUND_RINGTONE_COMPLETE = stringPreferencesKey("sound_ringtone_complete")
+        val SOUND_RINGTONE_COMPLETE_ALL = stringPreferencesKey("sound_ringtone_complete_all")
+        val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val VIBRATE_START_MS = intPreferencesKey("vibrate_start_ms")
+        val VIBRATE_ERROR_MS = intPreferencesKey("vibrate_error_ms")
+        val VIBRATE_COMPLETE_MS = intPreferencesKey("vibrate_complete_ms")
+        val VIBRATE_COMPLETE_ALL_MS = intPreferencesKey("vibrate_complete_all_ms")
+        val MUTED_TASK_IDS_CSV = stringPreferencesKey("muted_task_ids_csv")
+        val MUTED_CATEGORIES_CSV = stringPreferencesKey("muted_categories_csv")
+        // Phase 3: Overlay
+        val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
+        val OVERLAY_COMBINE = booleanPreferencesKey("overlay_combine")
+        val OVERLAY_INFO_FIELDS_CSV = stringPreferencesKey("overlay_info_fields_csv")
+        val OVERLAY_WIDTH_DP = intPreferencesKey("overlay_width_dp")
+        val OVERLAY_HEIGHT_DP = intPreferencesKey("overlay_height_dp")
+        val OVERLAY_TEXT_SIZE_SP = intPreferencesKey("overlay_text_size_sp")
+        val OVERLAY_TEXT_COLOR_HEX = stringPreferencesKey("overlay_text_color_hex")
+        val OVERLAY_BG_COLOR_HEX = stringPreferencesKey("overlay_bg_color_hex")
+        val OVERLAY_BAR_COLOR_HEX = stringPreferencesKey("overlay_bar_color_hex")
+        val OVERLAY_H_ALIGN = stringPreferencesKey("overlay_h_align")
+        val OVERLAY_V_ALIGN = stringPreferencesKey("overlay_v_align")
+        val OVERLAY_H_OFFSET_PX = intPreferencesKey("overlay_h_offset_px")
+        val OVERLAY_V_OFFSET_PX = intPreferencesKey("overlay_v_offset_px")
+        val OVERLAY_DRAGGABLE = booleanPreferencesKey("overlay_draggable")
+        // Phase 3: Scheduler & Automation
+        val SCHEDULER_AUTO_ADD_NEW_LINKS = booleanPreferencesKey("scheduler_auto_add_new_links")
+        val SCHEDULER_USE_ALARM_CLOCK = booleanPreferencesKey("scheduler_use_alarm_clock")
+        val AUTO_REMOVE_LINK_AFTER_FINISH = booleanPreferencesKey("auto_remove_link_after_finish")
+        val AUTO_MOVE_FILES_AFTER_FINISH = booleanPreferencesKey("auto_move_files_after_finish")
+        val AUTO_MOVE_TARGET_SAF_URI = stringPreferencesKey("auto_move_target_saf_uri")
+        val AUTO_DELETE_OLD_LINKS_DAYS = intPreferencesKey("auto_delete_old_links_days")
+        val AUTO_DELETE_OLD_LINKS_ONLY_FINISHED = booleanPreferencesKey("auto_delete_old_links_only_finished")
+        val AUTO_WIFI_OFF_ON_ALL_FINISH = booleanPreferencesKey("auto_wifi_off_on_all_finish")
+        val AUTO_WIFI_OFF_ONLY_ALL_FINISHED = booleanPreferencesKey("auto_wifi_off_only_all_finished")
+        val ALL_DONE_BEHAVIOR = intPreferencesKey("all_done_behavior")
     }
 
     private fun readSettings(prefs: Preferences): AppSettings = AppSettings(
@@ -157,6 +210,60 @@ class SettingsDataStore(private val context: Context) {
         suppressCaptureToasts = prefs[Keys.SUPPRESS_CAPTURE_TOASTS] ?: false,
         persistentClipboardNotification = prefs[Keys.PERSISTENT_CLIPBOARD_NOTIFICATION] ?: false,
         downloaderUrlHandlerEnabled = prefs[Keys.DOWNLOADER_URL_HANDLER_ENABLED] ?: true,
+        notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
+        suppressProgressWhenScreenOff = prefs[Keys.SUPPRESS_PROGRESS_SCREEN_OFF] ?: false,
+        hideNotificationsLockScreen = prefs[Keys.HIDE_NOTIFICATIONS_LOCK_SCREEN] ?: false,
+        showNotificationsLockScreenSilently = prefs[Keys.SHOW_NOTIFICATIONS_LOCK_SCREEN_SILENTLY] ?: false,
+        closeAppOnExitClick = prefs[Keys.CLOSE_APP_ON_EXIT_CLICK] ?: false,
+        showProgressBarInNotification = prefs[Keys.SHOW_PROGRESS_BAR_NOTIFICATION] ?: true,
+        showActionButtonsInNotification = prefs[Keys.SHOW_ACTION_BUTTONS_NOTIFICATION] ?: true,
+        combineNotifications = prefs[Keys.COMBINE_NOTIFICATIONS] ?: false,
+        combineNotificationsDetailed = prefs[Keys.COMBINE_NOTIFICATIONS_DETAILED] ?: true,
+        combineNotificationsShowFilename = prefs[Keys.COMBINE_NOTIFICATIONS_SHOW_FILENAME] ?: false,
+        autoClearNotifications = prefs[Keys.AUTO_CLEAR_NOTIFICATIONS] ?: false,
+        disableToastDownloadAddedStarted = prefs[Keys.DISABLE_TOAST_ADDED_STARTED] ?: false,
+        showToastOnError = prefs[Keys.SHOW_TOAST_ON_ERROR] ?: false,
+        showToastOnComplete = prefs[Keys.SHOW_TOAST_ON_COMPLETE] ?: false,
+        soundEnabled = prefs[Keys.SOUND_ENABLED] ?: false,
+        soundRingtoneStart = prefs[Keys.SOUND_RINGTONE_START] ?: "",
+        soundRingtoneError = prefs[Keys.SOUND_RINGTONE_ERROR] ?: "content://settings/system/notification_sound",
+        soundRingtoneComplete = prefs[Keys.SOUND_RINGTONE_COMPLETE] ?: "content://settings/system/notification_sound",
+        soundRingtoneCompleteAll = prefs[Keys.SOUND_RINGTONE_COMPLETE_ALL] ?: "content://settings/system/notification_sound",
+        vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: false,
+        vibrateStartMs = (prefs[Keys.VIBRATE_START_MS] ?: 0).coerceIn(0, 1000),
+        vibrateErrorMs = (prefs[Keys.VIBRATE_ERROR_MS] ?: 30).coerceIn(0, 1000),
+        vibrateCompleteMs = (prefs[Keys.VIBRATE_COMPLETE_MS] ?: 20).coerceIn(0, 1000),
+        vibrateCompleteAllMs = (prefs[Keys.VIBRATE_COMPLETE_ALL_MS] ?: 20).coerceIn(0, 1000),
+        mutedNotificationTaskIdsCsv = prefs[Keys.MUTED_TASK_IDS_CSV] ?: "",
+        mutedNotificationCategoriesCsv = prefs[Keys.MUTED_CATEGORIES_CSV] ?: "",
+        overlayEnabled = prefs[Keys.OVERLAY_ENABLED] ?: false,
+        overlayCombineNotifications = prefs[Keys.OVERLAY_COMBINE] ?: false,
+        overlayInfoFieldsCsv = prefs[Keys.OVERLAY_INFO_FIELDS_CSV] ?: "FILE_NAME,PERCENT,SPEED,ETA",
+        overlayWidthDp = (prefs[Keys.OVERLAY_WIDTH_DP] ?: 75).coerceIn(40, 320),
+        overlayHeightDp = (prefs[Keys.OVERLAY_HEIGHT_DP] ?: 30).coerceIn(20, 200),
+        overlayTextSizeSp = (prefs[Keys.OVERLAY_TEXT_SIZE_SP] ?: 11).coerceIn(8, 32),
+        overlayTextColorHex = prefs[Keys.OVERLAY_TEXT_COLOR_HEX] ?: "#FFFFFF",
+        overlayBackgroundColorHex = prefs[Keys.OVERLAY_BG_COLOR_HEX] ?: "#CCF46C36",
+        overlayProgressBarColorHex = prefs[Keys.OVERLAY_BAR_COLOR_HEX] ?: "#CC8CA638",
+        overlayHorizontalAlign = prefs[Keys.OVERLAY_H_ALIGN]
+            ?.let { runCatching { OverlayHorizontalAlign.valueOf(it) }.getOrNull() }
+            ?: OverlayHorizontalAlign.LEFT,
+        overlayVerticalAlign = prefs[Keys.OVERLAY_V_ALIGN]
+            ?.let { runCatching { OverlayVerticalAlign.valueOf(it) }.getOrNull() }
+            ?: OverlayVerticalAlign.TOP,
+        overlayHorizontalOffsetPx = (prefs[Keys.OVERLAY_H_OFFSET_PX] ?: 0).coerceIn(0, 1000),
+        overlayVerticalOffsetPx = (prefs[Keys.OVERLAY_V_OFFSET_PX] ?: 0).coerceIn(0, 1000),
+        overlayDraggable = prefs[Keys.OVERLAY_DRAGGABLE] ?: true,
+        schedulerAutoAddNewLinks = prefs[Keys.SCHEDULER_AUTO_ADD_NEW_LINKS] ?: true,
+        schedulerUseAlarmClock = prefs[Keys.SCHEDULER_USE_ALARM_CLOCK] ?: false,
+        autoRemoveLinkAfterFinish = prefs[Keys.AUTO_REMOVE_LINK_AFTER_FINISH] ?: false,
+        autoMoveFilesAfterFinish = prefs[Keys.AUTO_MOVE_FILES_AFTER_FINISH] ?: false,
+        autoMoveTargetSafTreeUri = prefs[Keys.AUTO_MOVE_TARGET_SAF_URI]?.takeIf { it.isNotBlank() },
+        autoDeleteOldLinksDays = (prefs[Keys.AUTO_DELETE_OLD_LINKS_DAYS] ?: 0).coerceAtLeast(0),
+        autoDeleteOldLinksOnlyFinished = prefs[Keys.AUTO_DELETE_OLD_LINKS_ONLY_FINISHED] ?: true,
+        autoWifiOffOnAllFinish = prefs[Keys.AUTO_WIFI_OFF_ON_ALL_FINISH] ?: false,
+        autoWifiOffOnlyWhenAllFinished = prefs[Keys.AUTO_WIFI_OFF_ONLY_ALL_FINISHED] ?: false,
+        allDoneBehavior = AllDoneBehavior.fromCode(prefs[Keys.ALL_DONE_BEHAVIOR] ?: AllDoneBehavior.DEFAULT.code),
     )
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map(::readSettings)
@@ -233,6 +340,60 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SUPPRESS_CAPTURE_TOASTS] = next.suppressCaptureToasts
             prefs[Keys.PERSISTENT_CLIPBOARD_NOTIFICATION] = next.persistentClipboardNotification
             prefs[Keys.DOWNLOADER_URL_HANDLER_ENABLED] = next.downloaderUrlHandlerEnabled
+            prefs[Keys.NOTIFICATIONS_ENABLED] = next.notificationsEnabled
+            prefs[Keys.SUPPRESS_PROGRESS_SCREEN_OFF] = next.suppressProgressWhenScreenOff
+            prefs[Keys.HIDE_NOTIFICATIONS_LOCK_SCREEN] = next.hideNotificationsLockScreen
+            prefs[Keys.SHOW_NOTIFICATIONS_LOCK_SCREEN_SILENTLY] = next.showNotificationsLockScreenSilently
+            prefs[Keys.CLOSE_APP_ON_EXIT_CLICK] = next.closeAppOnExitClick
+            prefs[Keys.SHOW_PROGRESS_BAR_NOTIFICATION] = next.showProgressBarInNotification
+            prefs[Keys.SHOW_ACTION_BUTTONS_NOTIFICATION] = next.showActionButtonsInNotification
+            prefs[Keys.COMBINE_NOTIFICATIONS] = next.combineNotifications
+            prefs[Keys.COMBINE_NOTIFICATIONS_DETAILED] = next.combineNotificationsDetailed
+            prefs[Keys.COMBINE_NOTIFICATIONS_SHOW_FILENAME] = next.combineNotificationsShowFilename
+            prefs[Keys.AUTO_CLEAR_NOTIFICATIONS] = next.autoClearNotifications
+            prefs[Keys.DISABLE_TOAST_ADDED_STARTED] = next.disableToastDownloadAddedStarted
+            prefs[Keys.SHOW_TOAST_ON_ERROR] = next.showToastOnError
+            prefs[Keys.SHOW_TOAST_ON_COMPLETE] = next.showToastOnComplete
+            prefs[Keys.SOUND_ENABLED] = next.soundEnabled
+            prefs[Keys.SOUND_RINGTONE_START] = next.soundRingtoneStart
+            prefs[Keys.SOUND_RINGTONE_ERROR] = next.soundRingtoneError
+            prefs[Keys.SOUND_RINGTONE_COMPLETE] = next.soundRingtoneComplete
+            prefs[Keys.SOUND_RINGTONE_COMPLETE_ALL] = next.soundRingtoneCompleteAll
+            prefs[Keys.VIBRATION_ENABLED] = next.vibrationEnabled
+            prefs[Keys.VIBRATE_START_MS] = next.vibrateStartMs.coerceIn(0, 1000)
+            prefs[Keys.VIBRATE_ERROR_MS] = next.vibrateErrorMs.coerceIn(0, 1000)
+            prefs[Keys.VIBRATE_COMPLETE_MS] = next.vibrateCompleteMs.coerceIn(0, 1000)
+            prefs[Keys.VIBRATE_COMPLETE_ALL_MS] = next.vibrateCompleteAllMs.coerceIn(0, 1000)
+            prefs[Keys.MUTED_TASK_IDS_CSV] = next.mutedNotificationTaskIdsCsv
+            prefs[Keys.MUTED_CATEGORIES_CSV] = next.mutedNotificationCategoriesCsv
+            prefs[Keys.OVERLAY_ENABLED] = next.overlayEnabled
+            prefs[Keys.OVERLAY_COMBINE] = next.overlayCombineNotifications
+            prefs[Keys.OVERLAY_INFO_FIELDS_CSV] = next.overlayInfoFieldsCsv
+            prefs[Keys.OVERLAY_WIDTH_DP] = next.overlayWidthDp.coerceIn(40, 320)
+            prefs[Keys.OVERLAY_HEIGHT_DP] = next.overlayHeightDp.coerceIn(20, 200)
+            prefs[Keys.OVERLAY_TEXT_SIZE_SP] = next.overlayTextSizeSp.coerceIn(8, 32)
+            prefs[Keys.OVERLAY_TEXT_COLOR_HEX] = next.overlayTextColorHex
+            prefs[Keys.OVERLAY_BG_COLOR_HEX] = next.overlayBackgroundColorHex
+            prefs[Keys.OVERLAY_BAR_COLOR_HEX] = next.overlayProgressBarColorHex
+            prefs[Keys.OVERLAY_H_ALIGN] = next.overlayHorizontalAlign.name
+            prefs[Keys.OVERLAY_V_ALIGN] = next.overlayVerticalAlign.name
+            prefs[Keys.OVERLAY_H_OFFSET_PX] = next.overlayHorizontalOffsetPx.coerceIn(0, 1000)
+            prefs[Keys.OVERLAY_V_OFFSET_PX] = next.overlayVerticalOffsetPx.coerceIn(0, 1000)
+            prefs[Keys.OVERLAY_DRAGGABLE] = next.overlayDraggable
+            prefs[Keys.SCHEDULER_AUTO_ADD_NEW_LINKS] = next.schedulerAutoAddNewLinks
+            prefs[Keys.SCHEDULER_USE_ALARM_CLOCK] = next.schedulerUseAlarmClock
+            prefs[Keys.AUTO_REMOVE_LINK_AFTER_FINISH] = next.autoRemoveLinkAfterFinish
+            prefs[Keys.AUTO_MOVE_FILES_AFTER_FINISH] = next.autoMoveFilesAfterFinish
+            if (next.autoMoveTargetSafTreeUri.isNullOrBlank()) {
+                prefs.remove(Keys.AUTO_MOVE_TARGET_SAF_URI)
+            } else {
+                prefs[Keys.AUTO_MOVE_TARGET_SAF_URI] = next.autoMoveTargetSafTreeUri
+            }
+            prefs[Keys.AUTO_DELETE_OLD_LINKS_DAYS] = next.autoDeleteOldLinksDays.coerceAtLeast(0)
+            prefs[Keys.AUTO_DELETE_OLD_LINKS_ONLY_FINISHED] = next.autoDeleteOldLinksOnlyFinished
+            prefs[Keys.AUTO_WIFI_OFF_ON_ALL_FINISH] = next.autoWifiOffOnAllFinish
+            prefs[Keys.AUTO_WIFI_OFF_ONLY_ALL_FINISHED] = next.autoWifiOffOnlyWhenAllFinished
+            prefs[Keys.ALL_DONE_BEHAVIOR] = next.allDoneBehavior.code
         }
     }
 }
