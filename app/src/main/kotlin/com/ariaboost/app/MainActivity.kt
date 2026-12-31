@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
                     downloadsViewModel = downloadsViewModel,
                     detailsViewModel = detailsViewModel,
                     settingsViewModel = settingsViewModel,
+                    scheduleConfigFlow = app.container.scheduleConfigDao.observeConfig(),
+                    onSaveScheduleConfig = { cfg -> app.container.saveScheduleConfig(cfg) },
                 )
             }
         }

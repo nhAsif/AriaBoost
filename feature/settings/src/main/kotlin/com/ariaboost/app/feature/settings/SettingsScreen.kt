@@ -56,6 +56,10 @@ private enum class SettingsSubPage {
     DOMAIN_PART_LIMITS,
     WEBSITE_LIMITS,
     SAVED_CREDENTIALS,
+    NOTIFICATIONS,
+    NOTIFICATION_OPT_OUTS,
+    OVERLAY,
+    AUTOMATION,
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,6 +74,7 @@ fun SettingsScreen(
     onResetDefaultFolder: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenScheduler: (() -> Unit)? = null,
     viewModel: SettingsViewModel? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -114,6 +119,43 @@ fun SettingsScreen(
                     onUpsert = viewModel::upsertSavedCredential,
                     onDelete = viewModel::deleteSavedCredential,
                     onDeleteAll = viewModel::clearSavedCredentials,
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.NOTIFICATIONS -> {
+                NotificationSettingsScreen(
+                    settings = settings,
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onUpdateSettings = onUpdateSettings,
+                    onOpenOptOuts = { subPage = SettingsSubPage.NOTIFICATION_OPT_OUTS },
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.NOTIFICATION_OPT_OUTS -> {
+                NotificationOptOutsScreen(
+                    settings = settings,
+                    onBack = { subPage = SettingsSubPage.NOTIFICATIONS },
+                    onUpdateSettings = onUpdateSettings,
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.OVERLAY -> {
+                OverlaySettingsScreen(
+                    settings = settings,
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onUpdateSettings = onUpdateSettings,
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.AUTOMATION -> {
+                AutomationSettingsScreen(
+                    settings = settings,
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onUpdateSettings = onUpdateSettings,
                     modifier = modifier,
                 )
                 return
@@ -294,6 +336,27 @@ fun SettingsScreen(
                     },
                 ) { Text("Dynamic color") }
             }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
+            SectionHeader("Notifications & Automation")
+            ListItem(
+                onClick = { subPage = SettingsSubPage.NOTIFICATIONS },
+                supportingContent = { Text("Combined mode, lock screen, sound, vibration, and toasts") },
+            ) { Text("Notifications") }
+            ListItem(
+                onClick = { subPage = SettingsSubPage.OVERLAY },
+                supportingContent = { Text("Floating on-top progress box over other apps") },
+            ) { Text("Overlay progress window") }
+            if (onOpenScheduler != null) {
+                ListItem(
+                    onClick = onOpenScheduler,
+                    supportingContent = { Text("Schedule start/stop windows and recurrence") },
+                ) { Text("Download scheduler") }
+            }
+            ListItem(
+                onClick = { subPage = SettingsSubPage.AUTOMATION },
+                supportingContent = { Text("Auto-move files, prune old links, and completion behavior") },
+            ) { Text("Automation") }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             SectionHeader("Rules & Security")

@@ -27,5 +27,9 @@ object SettingsRegistry {
         SettingsRegistryEntry("domain_part_limits", "Domain part limits", "Cap parallel parts per host", "Rules", listOf("host", "throttle", "split")),
         SettingsRegistryEntry("website_limits", "Website download limits", "Cap simultaneous downloads per domain", "Rules", listOf("concurrent", "host")),
         SettingsRegistryEntry("saved_credentials", "Saved HTTP credentials", "Manage encrypted HTTP basic auth logins", "Security", listOf("password", "auth", "login")),
+        SettingsRegistryEntry("notifications", "Notifications", "Combined alerts, lock screen, sound, vibration, and toasts", "Alerts", listOf("ringtone", "vibrate", "toast", "mute")),
+        SettingsRegistryEntry("overlay", "Overlay progress window", "Floating on-top progress box over other apps", "Alerts", listOf("floating", "bubble", "window")),
+        SettingsRegistryEntry("scheduler", "Scheduler", "Exact-alarm download windows and recurrence rules", "Automation", listOf("alarm", "timer", "repeat")),
+        SettingsRegistryEntry("automation", "Automation", "Auto-move files, prune old links, and completion behavior", "Automation", listOf("wifi", "exit", "cleanup")),
     )
 }

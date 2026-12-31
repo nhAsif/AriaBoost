@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.ariaboost.app.component.downloads.DownloadErrorAction
 import com.ariaboost.app.component.downloads.DownloadKind
+import com.ariaboost.app.component.downloads.ScheduleConfigEntity
 import com.ariaboost.app.feature.details.DetailsEvent
 import com.ariaboost.app.feature.details.DetailsScreen
 import com.ariaboost.app.feature.details.DetailsViewModel
@@ -51,9 +53,13 @@ import com.ariaboost.app.feature.downloads.DownloadsScreen
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
 import com.ariaboost.app.feature.onboarding.OnboardingScreen
 import com.ariaboost.app.feature.onboarding.OnboardingViewModel
+import com.ariaboost.app.feature.scheduler.SchedulerScreen
 import com.ariaboost.app.feature.settings.LicensesDialog
 import com.ariaboost.app.feature.settings.SettingsScreen
 import com.ariaboost.app.feature.settings.SettingsViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -62,6 +68,8 @@ fun AriaBoostRoot(
     downloadsViewModel: DownloadsViewModel,
     detailsViewModel: DetailsViewModel,
     settingsViewModel: SettingsViewModel,
+    scheduleConfigFlow: Flow<ScheduleConfigEntity?> = emptyFlow(),
+    onSaveScheduleConfig: suspend (ScheduleConfigEntity) -> Unit = {},
 ) {
     val downloadsState by downloadsViewModel.uiState.collectAsState()
     val detailsState by detailsViewModel.uiState.collectAsState()
@@ -75,6 +83,9 @@ fun AriaBoostRoot(
     val speedHistory by detailsViewModel.speedHistory.collectAsState()
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showScheduler by rememberSaveable { mutableStateOf(false) }
+    val scheduleConfig by scheduleConfigFlow.collectAsState(initial = ScheduleConfigEntity())
+    val coroutineScope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -189,9 +200,10 @@ fun AriaBoostRoot(
     }
 
     BackHandler(
-        enabled = showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
+        enabled = showScheduler || showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
     ) {
         when {
+            showScheduler -> showScheduler = false
             showSettings -> showSettings = false
             downloadsState.selectedIds.isNotEmpty() -> downloadsViewModel.clearSelection()
             detailsState.activeDetailId != null -> detailsViewModel.closeDetails()
@@ -206,7 +218,18 @@ fun AriaBoostRoot(
                 .fillMaxSize()
                 .padding(outerPadding),
         ) {
-            if (showSettings) {
+            if (showScheduler) {
+                SchedulerScreen(
+                    config = scheduleConfig ?: ScheduleConfigEntity(),
+                    settings = settings,
+                    scheduledCount = allTasks.count { it.isScheduled },
+                    onBack = { showScheduler = false },
+                    onSaveConfig = { updated ->
+                        coroutineScope.launch { onSaveScheduleConfig(updated) }
+                    },
+                    onUpdateSettings = settingsViewModel::updateSettings,
+                )
+            } else if (showSettings) {
                 SettingsScreen(
                     settings = settings,
                     engineState = engineState,
@@ -217,6 +240,7 @@ fun AriaBoostRoot(
                     onResetDefaultFolder = { settingsViewModel.updateSettings { it.copy(defaultSafTreeUri = null) } },
                     onUpdateSettings = settingsViewModel::updateSettings,
                     onOpenLicenses = settingsViewModel::openLicenses,
+                    onOpenScheduler = { showScheduler = true },
                     viewModel = settingsViewModel,
                 )
             } else if (!useTwoPane && activeTask != null) {

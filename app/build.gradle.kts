@@ -68,11 +68,13 @@ dependencies {
     implementation(project(":component:settings"))
     implementation(project(":component:downloads"))
     implementation(project(":component:system"))
+    implementation(project(":component:scheduler"))
     implementation(project(":integration:download-engine"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:details"))
     implementation(project(":feature:downloads"))
+    implementation(project(":feature:scheduler"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

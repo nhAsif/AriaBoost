@@ -4,8 +4,16 @@ import android.content.Context
 import android.content.Intent
 import com.ariaboost.app.MainActivity
 import com.ariaboost.app.component.downloads.DownloadDatabase
+import com.ariaboost.app.component.downloads.ScheduleConfigEntity
 import com.ariaboost.app.component.engine.Aria2ProcessManager
+import com.ariaboost.app.component.scheduler.AutomationRunner
+import com.ariaboost.app.component.scheduler.OldLinksCleanupWorker
+import com.ariaboost.app.component.scheduler.SchedulerAlarmManager
+import com.ariaboost.app.component.scheduler.SchedulerReceiver
+import com.ariaboost.app.component.scheduler.WifiToggleHelper
 import com.ariaboost.app.component.settings.SettingsDataStore
+import com.ariaboost.app.component.system.AlertFeedbackHelper
+import com.ariaboost.app.component.system.DownloadFeedbackEvent
 import com.ariaboost.app.component.system.DownloadNotificationHelper
 import com.ariaboost.app.component.system.EngineHostCoordinator
 import com.ariaboost.app.component.system.NetworkMonitor
@@ -24,6 +32,7 @@ class AppContainer(
     val engineManager: Aria2ProcessManager = Aria2ProcessManager(context)
     val settingsStore: SettingsDataStore = SettingsDataStore(context)
     val databaseDao = DownloadDatabase.getDao(context)
+    val scheduleConfigDao = DownloadDatabase.getScheduleConfigDao(context)
     val repository: DownloadRepository = DownloadRepository(
         context = context,
         dao = databaseDao,
@@ -65,18 +74,58 @@ class AppContainer(
             StorageHelper.scanIntoMediaStore(context, file)
         }
         repository.onDownloadCompleted = { task ->
+            val s = repository.settings.value
             DownloadNotificationHelper.showCompletedNotification(
-                context,
-                task.id,
-                task.fileName,
-                task.totalBytes.coerceAtLeast(task.completedBytes),
+                context = context,
+                taskId = task.id,
+                fileName = task.fileName,
+                sizeBytes = task.totalBytes.coerceAtLeast(task.completedBytes),
+                settings = s,
+                categoryName = task.category.name,
             )
+            AlertFeedbackHelper.trigger(
+                context = context,
+                event = DownloadFeedbackEvent.COMPLETE,
+                settings = s,
+                toastMessage = "Finished: ${task.fileName}",
+            )
+            if (s.autoRemoveLinkAfterFinish) {
+                appScope.launch { repository.removeTask(task.id, deleteFiles = false) }
+            }
         }
         repository.onQueueActivityChanged = { active ->
             if (!active) {
+                val s = repository.settings.value
+                val decision = AutomationRunner.decideAllDone(
+                    settings = s,
+                    allSucceeded = repository.tasks.value.none { it.status == com.ariaboost.app.component.downloads.DownloadStatus.ERROR },
+                    smartDownloadEnabled = false,
+                )
+                if (decision.shouldTurnOffWifi) {
+                    WifiToggleHelper.setWifiEnabledBestEffort(context, enable = false)
+                }
                 EngineHostCoordinator.stopHost(context)
             }
         }
+        SchedulerReceiver.onStartSchedule = { scheduleId, _, speedLimitKbps, customRetryCount, _ ->
+            repository.startScheduledDownloads(
+                scheduleId = scheduleId,
+                speedLimitKbps = speedLimitKbps,
+                customRetryCount = customRetryCount,
+            )
+        }
+        SchedulerReceiver.onStopSchedule = { scheduleId ->
+            repository.pauseScheduledDownloads(scheduleId = scheduleId)
+        }
+        appScope.launch {
+            val s = repository.settings.value
+            OldLinksCleanupWorker.schedule(context, s.autoDeleteOldLinksDays, s.autoDeleteOldLinksOnlyFinished)
+        }
         networkMonitor.register()
+    }
+
+    suspend fun saveScheduleConfig(config: ScheduleConfigEntity) {
+        scheduleConfigDao.upsert(config)
+        SchedulerAlarmManager.scheduleNext(context, config)
     }
 }
