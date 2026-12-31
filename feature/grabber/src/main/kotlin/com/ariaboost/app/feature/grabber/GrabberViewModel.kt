@@ -428,15 +428,19 @@ class GrabberViewModel(
 
     private fun applyFilterAndSort(items: List<GrabbedItem>, filter: GrabberFilter): List<GrabbedItem> {
         val query = filter.query.trim().lowercase()
+        val minSize = filter.minSizeBytes
+        val maxSize = filter.maxSizeBytes
+        val minDur = filter.minDurationMs
+        val maxDur = filter.maxDurationMs
         val filtered = items.asSequence().filter { item ->
             if (filter.hideExistingUrls && item.alreadyInQueue) return@filter false
             if (filter.hideExistingFiles && item.alreadyOnDisk) return@filter false
             if (filter.types.isNotEmpty() && item.type !in filter.types) return@filter false
             if (filter.extensions.isNotEmpty() && item.extension.lowercase() !in filter.extensions) return@filter false
-            if (filter.minSizeBytes != null && item.sizeBytes >= 0 && item.sizeBytes < filter.minSizeBytes) return@filter false
-            if (filter.maxSizeBytes != null && item.sizeBytes >= 0 && item.sizeBytes > filter.maxSizeBytes) return@filter false
-            if (filter.minDurationMs != null && item.durationMs >= 0 && item.durationMs < filter.minDurationMs) return@filter false
-            if (filter.maxDurationMs != null && item.durationMs >= 0 && item.durationMs > filter.maxDurationMs) return@filter false
+            if (minSize != null && item.sizeBytes >= 0 && item.sizeBytes < minSize) return@filter false
+            if (maxSize != null && item.sizeBytes >= 0 && item.sizeBytes > maxSize) return@filter false
+            if (minDur != null && item.durationMs >= 0 && item.durationMs < minDur) return@filter false
+            if (maxDur != null && item.durationMs >= 0 && item.durationMs > maxDur) return@filter false
             if (query.isNotEmpty() && !item.fileName.lowercase().contains(query) && !item.url.lowercase().contains(query)) {
                 return@filter false
             }
@@ -444,7 +448,7 @@ class GrabberViewModel(
         }
         val comparator = when (filter.sortField) {
             GrabberSortField.DETECTED -> compareBy<GrabbedItem> { it.detectedAtMs }
-            GrabberSortField.NAME -> compareBy<GrabbedItem>(String.CASE_INSENSITIVE_ORDER) { it.fileName }
+            GrabberSortField.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { item: GrabbedItem -> item.fileName }
             GrabberSortField.SIZE -> compareBy<GrabbedItem> { it.sizeBytes }
             GrabberSortField.TYPE -> compareBy<GrabbedItem> { it.type.label }.thenBy { it.extension }
         }
