@@ -4,5 +4,5 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.common.utils"
+    namespace = "com.ariaboost.app.common.utils"
 }

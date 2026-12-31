@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.integration.downloadengine"
+    namespace = "com.ariaboost.app.integration.downloadengine"
 }
 
 dependencies {

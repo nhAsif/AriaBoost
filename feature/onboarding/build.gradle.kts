@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.feature.onboarding"
+    namespace = "com.ariaboost.app.feature.onboarding"
 }
 
 dependencies {

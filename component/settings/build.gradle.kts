@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.component.settings"
+    namespace = "com.ariaboost.app.component.settings"
 }
 
 dependencies {

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.feature.downloads"
+    namespace = "com.ariaboost.app.feature.downloads"
 }
 
 dependencies {

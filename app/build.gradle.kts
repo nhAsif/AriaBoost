@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost"
+    namespace = "com.ariaboost.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.ariaboost"
+        applicationId = "com.ariaboost.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

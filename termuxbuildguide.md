@@ -96,7 +96,7 @@ sh ./gradlew :app:assembleDebug \
 ```
 
 - Output APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Package ID: `app.ariaboost.debug`
+- Package ID: `com.ariaboost.app.debug`
 
 ### Release APK (only when verifying R8 / final size)
 
@@ -106,7 +106,7 @@ sh ./gradlew :app:assembleRelease \
 ```
 
 - Output APK: `app/build/outputs/apk/release/app-release.apk`
-- Package ID: `app.ariaboost`
+- Package ID: `com.ariaboost.app`
 - To also verify the APK size limit (warn > 12 MB, fail > 15 MB), run `:app:checkApkSize`.
 
 ### Unit Tests
@@ -129,7 +129,7 @@ su -c 'cp /sdcard/AriaBoost/app/build/outputs/apk/debug/app-debug.apk /data/loca
 Launch a test download URL directly into the debug build:
 
 ```bash
-su -c 'am start -a android.intent.action.VIEW -d "https://example.com/file.apk" -n app.ariaboost.debug/app.ariaboost.MainActivity'
+su -c 'am start -a android.intent.action.VIEW -d "https://example.com/file.apk" -n com.ariaboost.app.debug/com.ariaboost.app.MainActivity'
 ```
 
 Watch engine and repository logs:
@@ -141,9 +141,9 @@ su -c 'logcat -d | grep -iE "Aria2Process|DownloadRepo|AndroidRuntime|FATAL"'
 Inspect aria2's config, log, and session files (replace `.debug` with empty string for release builds):
 
 ```bash
-su -c 'tail -n 40 /data/data/app.ariaboost.debug/files/aria2/aria2.log'
-su -c 'cat /data/data/app.ariaboost.debug/files/aria2/aria2.conf'
-su -c 'cat /data/data/app.ariaboost.debug/files/aria2/aria2.session'
+su -c 'tail -n 40 /data/data/com.ariaboost.app.debug/files/aria2/aria2.log'
+su -c 'cat /data/data/com.ariaboost.app.debug/files/aria2/aria2.conf'
+su -c 'cat /data/data/com.ariaboost.app.debug/files/aria2/aria2.session'
 ```
 
 ---

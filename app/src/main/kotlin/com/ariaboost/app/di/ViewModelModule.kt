@@ -1,0 +1,25 @@
+package com.ariaboost.app.di
+
+import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import com.ariaboost.app.feature.details.DetailsViewModel
+import com.ariaboost.app.feature.downloads.DownloadsViewModel
+import com.ariaboost.app.feature.onboarding.OnboardingViewModel
+import com.ariaboost.app.feature.settings.SettingsViewModel
+
+class ViewModelModule(
+    private val context: Context,
+    private val container: AppContainer,
+) {
+    fun onboardingFactory(): ViewModelProvider.Factory =
+        OnboardingViewModel.Factory(container.settingsStore)
+
+    fun settingsFactory(): ViewModelProvider.Factory =
+        SettingsViewModel.Factory(context, container.repository)
+
+    fun detailsFactory(): ViewModelProvider.Factory =
+        DetailsViewModel.Factory(context, container.repository)
+
+    fun downloadsFactory(): ViewModelProvider.Factory =
+        DownloadsViewModel.Factory(context, container.repository)
+}
