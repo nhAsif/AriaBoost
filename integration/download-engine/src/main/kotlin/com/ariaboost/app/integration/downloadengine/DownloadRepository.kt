@@ -31,6 +31,7 @@ import com.ariaboost.app.common.utils.DownloadUtils
 import com.ariaboost.app.component.downloads.AddDownloadRequest
 import com.ariaboost.app.component.downloads.CredentialVault
 import com.ariaboost.app.component.downloads.DomainPartLimitDao
+import com.ariaboost.app.component.downloads.DomainPartLimitEntity
 import com.ariaboost.app.component.downloads.DownloadCategory
 import com.ariaboost.app.component.downloads.DownloadClassifiers
 import com.ariaboost.app.component.downloads.DownloadDao
@@ -40,8 +41,10 @@ import com.ariaboost.app.component.downloads.DownloadStatus
 import com.ariaboost.app.component.downloads.DownloadTask
 import com.ariaboost.app.component.downloads.EngineType
 import com.ariaboost.app.component.downloads.SavedHttpCredentialDao
+import com.ariaboost.app.component.downloads.SavedHttpCredentialEntity
 import com.ariaboost.app.component.downloads.TaskAuthSecrets
 import com.ariaboost.app.component.downloads.WebsiteDownloadLimitDao
+import com.ariaboost.app.component.downloads.WebsiteDownloadLimitEntity
 import com.ariaboost.app.component.settings.AppSettings
 import com.ariaboost.app.component.settings.SettingsDataStore
 import kotlinx.serialization.json.Json
@@ -740,6 +743,62 @@ class DownloadRepository(
         if (succeeded) {
             onDownloadCompleted?.invoke(updated.toDomain())
         }
+    }
+
+    val domainPartLimits: StateFlow<List<DomainPartLimitEntity>> =
+        domainPartLimitDao?.observeAll()?.stateIn(scope, SharingStarted.Eagerly, emptyList())
+            ?: MutableStateFlow(emptyList())
+
+    val websiteDownloadLimits: StateFlow<List<WebsiteDownloadLimitEntity>> =
+        websiteDownloadLimitDao?.observeAll()?.stateIn(scope, SharingStarted.Eagerly, emptyList())
+            ?: MutableStateFlow(emptyList())
+
+    val savedHttpCredentials: StateFlow<List<SavedHttpCredentialEntity>> =
+        savedHttpCredentialDao?.observeAll()?.stateIn(scope, SharingStarted.Eagerly, emptyList())
+            ?: MutableStateFlow(emptyList())
+
+    suspend fun upsertDomainPartLimit(domain: String, maxParts: Int) {
+        domainPartLimitDao?.upsert(DomainPartLimitEntity(domain.trim().lowercase(), maxParts.coerceIn(1, 32)))
+    }
+
+    suspend fun upsertAllDomainPartLimits(items: List<DomainPartLimitEntity>) {
+        domainPartLimitDao?.upsertAll(items)
+    }
+
+    suspend fun deleteDomainPartLimit(domain: String) {
+        domainPartLimitDao?.deleteByDomain(domain)
+    }
+
+    suspend fun deleteAllDomainPartLimits() {
+        domainPartLimitDao?.deleteAll()
+    }
+
+    suspend fun upsertWebsiteDownloadLimit(domain: String, maxConcurrent: Int) {
+        websiteDownloadLimitDao?.upsert(WebsiteDownloadLimitEntity(domain.trim().lowercase(), maxConcurrent.coerceIn(1, 16)))
+    }
+
+    suspend fun upsertAllWebsiteDownloadLimits(items: List<WebsiteDownloadLimitEntity>) {
+        websiteDownloadLimitDao?.upsertAll(items)
+    }
+
+    suspend fun deleteWebsiteDownloadLimit(domain: String) {
+        websiteDownloadLimitDao?.deleteByDomain(domain)
+    }
+
+    suspend fun deleteAllWebsiteDownloadLimits() {
+        websiteDownloadLimitDao?.deleteAll()
+    }
+
+    suspend fun upsertSavedCredential(entity: SavedHttpCredentialEntity) {
+        savedHttpCredentialDao?.upsert(entity)
+    }
+
+    suspend fun deleteSavedCredential(id: String) {
+        savedHttpCredentialDao?.deleteById(id)
+    }
+
+    suspend fun deleteAllSavedCredentials() {
+        savedHttpCredentialDao?.deleteAll()
     }
 
     private fun DownloadEntity.toDomain(): DownloadTask = DownloadTask(

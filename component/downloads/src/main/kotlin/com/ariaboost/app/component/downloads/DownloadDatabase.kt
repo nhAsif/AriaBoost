@@ -188,6 +188,9 @@ abstract class DownloadDatabase : RoomDatabase() {
         private var instance: DownloadDatabase? = null
 
         fun getDao(context: Context): DownloadDao = getInstance(context).downloadDao()
+        fun getDomainPartLimitDao(context: Context): DomainPartLimitDao = getInstance(context).domainPartLimitDao()
+        fun getWebsiteDownloadLimitDao(context: Context): WebsiteDownloadLimitDao = getInstance(context).websiteDownloadLimitDao()
+        fun getSavedHttpCredentialDao(context: Context): SavedHttpCredentialDao = getInstance(context).savedHttpCredentialDao()
 
         fun getInstance(context: Context): DownloadDatabase {
             return instance ?: synchronized(this) {

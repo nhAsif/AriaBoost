@@ -1,0 +1,31 @@
+package com.ariaboost.app.feature.settings
+
+data class SettingsRegistryEntry(
+    val key: String,
+    val title: String,
+    val summary: String,
+    val category: String,
+    val keywords: List<String> = emptyList(),
+)
+
+object SettingsRegistry {
+    val entries: List<SettingsRegistryEntry> = listOf(
+        SettingsRegistryEntry("wifi_only", "Wi-Fi only", "Pause downloads when disconnected from Wi-Fi", "Network", listOf("mobile", "data", "cellular")),
+        SettingsRegistryEntry("pause_on_metered", "Pause on metered network", "Stop active transfers on metered mobile data", "Network", listOf("hotspot", "data")),
+        SettingsRegistryEntry("max_concurrent", "Simultaneous downloads", "Number of active downloads at once", "Network", listOf("queue", "parallel")),
+        SettingsRegistryEntry("default_connections", "Default parts", "Parallel connections per download (1-32)", "Engine", listOf("split", "threads", "connections")),
+        SettingsRegistryEntry("pre_allocate", "Pre-allocate files", "Reserve disk space before downloading", "Engine", listOf("disk", "trunc")),
+        SettingsRegistryEntry("okhttp_provider", "OkHttp fallback engine", "Use OkHttp for HTTP/2 and >16-part downloads", "Engine", listOf("http2", "transport")),
+        SettingsRegistryEntry("speed_recovery", "HTTP speed recovery", "Reassign stalled tail bytes to idle workers", "Engine", listOf("stall", "chunk")),
+        SettingsRegistryEntry("retry_enabled", "Auto-retry failed downloads", "Retry transient errors automatically", "Retry", listOf("retries", "timeout")),
+        SettingsRegistryEntry("retry_count", "Retry count", "0 means unlimited retries", "Retry", listOf("max-tries", "unlimited")),
+        SettingsRegistryEntry("retry_interval", "Retry interval", "Seconds to wait between retries", "Retry", listOf("backoff", "wait")),
+        SettingsRegistryEntry("wake_lock", "Keep CPU awake", "Hold WakeLock while downloads are active", "Power", listOf("screen", "sleep")),
+        SettingsRegistryEntry("wifi_lock", "Keep Wi-Fi awake", "Hold WifiLock while downloads are active", "Power", listOf("sleep", "idle")),
+        SettingsRegistryEntry("battery_stop", "Stop on low battery", "Pause queue below threshold when unplugged", "Power", listOf("charging", "percent")),
+        SettingsRegistryEntry("file_cataloging", "File cataloging", "Sort downloads into category subfolders", "Storage", listOf("folders", "subtitles", "video")),
+        SettingsRegistryEntry("domain_part_limits", "Domain part limits", "Cap parallel parts per host", "Rules", listOf("host", "throttle", "split")),
+        SettingsRegistryEntry("website_limits", "Website download limits", "Cap simultaneous downloads per domain", "Rules", listOf("concurrent", "host")),
+        SettingsRegistryEntry("saved_credentials", "Saved HTTP credentials", "Manage encrypted HTTP basic auth logins", "Security", listOf("password", "auth", "login")),
+    )
+}
