@@ -135,6 +135,18 @@ fun AriaBoostRoot(
                         downloadsViewModel.undoRemove(event.task)
                     }
                 }
+                is DownloadsEvent.ShareText -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, event.title)
+                        putExtra(Intent.EXTRA_TEXT, event.text)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, event.title)) }
+                }
+                is DownloadsEvent.OpenUrlInBrowser -> {
+                    val view = Intent(Intent.ACTION_VIEW, Uri.parse(event.url))
+                    runCatching { context.startActivity(view) }
+                }
             }
         }
     }
@@ -230,17 +242,22 @@ fun AriaBoostRoot(
                 Row(modifier = Modifier.fillMaxSize()) {
                     DownloadsScreen(
                         tasks = filteredTasks,
+                        allTasks = allTasks,
                         totalTaskCount = allTasks.size,
                         hasLoaded = hasLoaded,
                         uiState = downloadsState,
                         engineState = engineState,
                         globalStat = globalStat,
+                        settings = settings,
+                        defaultDownloadDir = downloadsViewModel.defaultDownloadDir(),
                         onFilterChange = downloadsViewModel::setFilterTab,
                         onCategoryChange = downloadsViewModel::setCategory,
+                        onTimeFilterChange = downloadsViewModel::setTimeFilter,
                         onSortChange = downloadsViewModel::setSortOrder,
                         onSearchActiveChange = downloadsViewModel::setSearchActive,
                         onSearchQueryChange = downloadsViewModel::setSearchQuery,
                         onClearFilters = downloadsViewModel::clearFilters,
+                        onRefresh = downloadsViewModel::refreshQueue,
                         onTaskClick = { task ->
                             if (downloadsState.selectedIds.isNotEmpty()) {
                                 downloadsViewModel.toggleSelection(task.id)
@@ -251,6 +268,7 @@ fun AriaBoostRoot(
                         onTaskLongClick = { task -> downloadsViewModel.toggleSelection(task.id) },
                         onPause = { downloadsViewModel.pauseTask(it.id) },
                         onResume = { downloadsViewModel.resumeTask(it.id) },
+                        onForceStart = { downloadsViewModel.forceStartTask(it.id) },
                         onErrorAction = { task, action ->
                             when (action) {
                                 DownloadErrorAction.Retry -> downloadsViewModel.retryTask(task.id)
@@ -290,6 +308,32 @@ fun AriaBoostRoot(
                         onSelectAll = downloadsViewModel::selectAllVisible,
                         onDeleteSelected = { downloadsViewModel.removeSelected(deleteFiles = false) },
                         onClearSelection = downloadsViewModel::clearSelection,
+                        onStartAll = downloadsViewModel::startAll,
+                        onPauseAll = downloadsViewModel::pauseAll,
+                        onRemoveAll = downloadsViewModel::removeAll,
+                        onRemoveAllFinished = downloadsViewModel::removeAllFinished,
+                        onRemoveLeftoverPartFiles = downloadsViewModel::removeLeftoverPartFiles,
+                        onExportLinks = downloadsViewModel::exportAllLinks,
+                        onExportJson = downloadsViewModel::exportAllJson,
+                        onExportSingle = downloadsViewModel::exportSingleTask,
+                        onImportText = downloadsViewModel::importDownloadsFromText,
+                        onShowStorageInfo = downloadsViewModel::setShowStorageInfo,
+                        onShowProperties = downloadsViewModel::setPropertiesTask,
+                        onShowRename = downloadsViewModel::setRenameTask,
+                        onRenameConfirm = downloadsViewModel::renameTask,
+                        onShowUpdateReferer = downloadsViewModel::setUpdateRefererTask,
+                        onUpdateRefererConfirm = downloadsViewModel::updateReferer,
+                        onShowRemoveConfirm = downloadsViewModel::setRemoveConfirmTask,
+                        onRemoveConfirm = { task, deleteFiles ->
+                            downloadsViewModel.removeTask(task, deleteFiles = deleteFiles)
+                            if (detailsState.activeDetailId == task.id) {
+                                detailsViewModel.closeDetails()
+                            }
+                        },
+                        onEditSettings = { downloadsViewModel.openEditOptions(it, redownload = false) },
+                        onRedownload = { downloadsViewModel.retryTask(it.id) },
+                        onRedownloadWithOptions = { downloadsViewModel.openEditOptions(it, redownload = true) },
+                        onMoveTask = downloadsViewModel::moveTask,
                         modifier = if (useTwoPane) Modifier.weight(0.46f) else Modifier.fillMaxSize(),
                     )
 
@@ -337,6 +381,7 @@ fun AriaBoostRoot(
             defaultConnections = settings.defaultConnections,
             defaultFolderLabel = folderLabel,
             defaultSafUri = settings.defaultSafTreeUri,
+            defaultAdvancedExpanded = settings.advancedOptionsDefaultOpen,
             onPickFolder = { folderPickerLauncher.launch(null) },
             onDismiss = downloadsViewModel::closeAddSheet,
             onSubmit = { req -> downloadsViewModel.submitDownload(req) },
