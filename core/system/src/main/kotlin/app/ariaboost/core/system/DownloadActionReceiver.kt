@@ -1,0 +1,32 @@
+package app.ariaboost.core.system
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import app.ariaboost.core.data.DownloadRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class DownloadActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val repo = repositoryProvider?.invoke(context.applicationContext) ?: return
+        val pendingResult = goAsync()
+        scope.launch {
+            try {
+                when (intent.action) {
+                    DownloadNotificationHelper.ACTION_PAUSE_ALL -> repo.pauseAllActive()
+                    DownloadNotificationHelper.ACTION_RESUME_ALL -> repo.resumeAllPaused()
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var repositoryProvider: ((Context) -> DownloadRepository)? = null
+    }
+}
