@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":common:utils"))
     implementation(project(":component:downloads"))
     implementation(project(":component:engine"))
+    implementation(project(":component:settings"))
     implementation(project(":component:system"))
     implementation(project(":integration:download-engine"))
     implementation(libs.androidx.lifecycle.viewmodel.compose)
