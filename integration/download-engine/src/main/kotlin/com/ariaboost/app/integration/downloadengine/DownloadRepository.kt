@@ -706,6 +706,42 @@ class DownloadRepository(
         active.forEach { runCatching { client.unpause(it.gid) } }
     }
 
+    suspend fun onSystemDownloadUpdated(
+        systemDownloadId: Long,
+        succeeded: Boolean,
+        totalBytes: Long,
+        downloadedBytes: Long,
+        errorMessage: String?,
+    ) {
+        val entity = dao.getBySystemDownloadId(systemDownloadId) ?: return
+        val now = System.currentTimeMillis()
+        val updated = if (succeeded) {
+            entity.copy(
+                status = DownloadStatus.COMPLETE.name,
+                totalBytes = totalBytes.coerceAtLeast(entity.totalBytes),
+                completedBytes = downloadedBytes.coerceAtLeast(totalBytes),
+                downloadSpeed = 0L,
+                errorCode = null,
+                errorMessage = null,
+                updatedAt = now,
+                completedAt = now,
+            )
+        } else {
+            entity.copy(
+                status = DownloadStatus.ERROR.name,
+                totalBytes = totalBytes.coerceAtLeast(entity.totalBytes),
+                completedBytes = downloadedBytes,
+                downloadSpeed = 0L,
+                errorMessage = errorMessage ?: "System download failed",
+                updatedAt = now,
+            )
+        }
+        dao.update(updated)
+        if (succeeded) {
+            onDownloadCompleted?.invoke(updated.toDomain())
+        }
+    }
+
     private fun DownloadEntity.toDomain(): DownloadTask = DownloadTask(
         id = id,
         aria2Gid = aria2Gid,

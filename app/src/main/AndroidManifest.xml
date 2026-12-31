@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -59,21 +60,29 @@
         </activity>
 
         <service
-            android:name="app.ariaboost.service.DownloadForegroundService"
+            android:name="com.ariaboost.app.service.DownloadForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
         <service
-            android:name="app.ariaboost.service.DownloadTransferJobService"
+            android:name="com.ariaboost.app.service.DownloadTransferJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
-            android:name="app.ariaboost.service.DownloadActionReceiver"
+            android:name="com.ariaboost.app.service.DownloadActionReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="app.ariaboost.action.PAUSE_ALL" />
-                <action android:name="app.ariaboost.action.RESUME_ALL" />
+                <action android:name="com.ariaboost.app.action.PAUSE_ALL" />
+                <action android:name="com.ariaboost.app.action.RESUME_ALL" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.ariaboost.app.service.SystemDownloadCompleteReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
     </application>
