@@ -10,7 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.ariaboost.app.component.settings.SettingsDataStore
 import com.ariaboost.app.component.settings.ThemeMode
-import com.ariaboost.app.core.design.AriaBoostTheme
+import com.ariaboost.app.common.ui.AriaBoostTheme
 
 /**
  * Isolated Incognito browser activity running in its own task affinity.

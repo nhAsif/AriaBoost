@@ -2,6 +2,7 @@ package com.ariaboost.app.di
 
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
+import com.ariaboost.app.feature.browser.BrowserViewModel
 import com.ariaboost.app.feature.details.DetailsViewModel
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
 import com.ariaboost.app.feature.grabber.GrabberViewModel
@@ -26,4 +27,15 @@ class ViewModelModule(
 
     fun grabberFactory(): ViewModelProvider.Factory =
         GrabberViewModel.Factory(container.repository, container.cloudAuthStore)
+
+    fun browserFactory(): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            return BrowserViewModel(
+                context = context.applicationContext,
+                settingsStore = container.settingsStore,
+                isIncognito = false,
+            ) as T
+        }
+    }
 }

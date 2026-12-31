@@ -1,6 +1,8 @@
 package com.ariaboost.app
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +15,7 @@ import com.ariaboost.app.common.ui.AriaBoostTheme
 import com.ariaboost.app.component.settings.ThemeMode
 import com.ariaboost.app.di.ViewModelModule
 import com.ariaboost.app.intent.IncomingIntentParser
+import com.ariaboost.app.feature.browser.BrowserViewModel
 import com.ariaboost.app.feature.details.DetailsViewModel
 import com.ariaboost.app.feature.downloads.DownloadsViewModel
 import com.ariaboost.app.feature.grabber.GrabberViewModel
@@ -27,6 +30,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var detailsViewModel: DetailsViewModel
     private lateinit var settingsViewModel: SettingsViewModel
     private lateinit var grabberViewModel: GrabberViewModel
+    private lateinit var browserViewModel: BrowserViewModel
+    private var launchBrowserOnStart: Boolean = false
+    private var initialBrowserUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +45,7 @@ class MainActivity : ComponentActivity() {
         detailsViewModel = ViewModelProvider(this, vmModule.detailsFactory())[DetailsViewModel::class.java]
         settingsViewModel = ViewModelProvider(this, vmModule.settingsFactory())[SettingsViewModel::class.java]
         grabberViewModel = ViewModelProvider(this, vmModule.grabberFactory())[GrabberViewModel::class.java]
+        browserViewModel = ViewModelProvider(this, vmModule.browserFactory())[BrowserViewModel::class.java]
 
         handleIncomingIntent(intent)
 
@@ -56,6 +63,18 @@ class MainActivity : ComponentActivity() {
                     detailsViewModel = detailsViewModel,
                     settingsViewModel = settingsViewModel,
                     grabberViewModel = grabberViewModel,
+                    browserViewModel = browserViewModel,
+                    initialShowBrowser = launchBrowserOnStart,
+                    initialBrowserUrl = initialBrowserUrl,
+                    onToggleNormalLauncher = { enabled ->
+                        setAliasEnabled(".NormalBrowserLauncherAlias", enabled)
+                    },
+                    onToggleIncognitoLauncher = { enabled ->
+                        setAliasEnabled(".IncognitoBrowserLauncherAlias", enabled)
+                    },
+                    onToggleBrowserUrlHandler = { enabled ->
+                        setAliasEnabled(".BrowserUrlHandlerAlias", enabled)
+                    },
                     scheduleConfigFlow = app.container.scheduleConfigDao.observeConfig(),
                     onSaveScheduleConfig = { cfg -> app.container.saveScheduleConfig(cfg) },
                     onEnqueueBatch = { config, template ->
@@ -85,8 +104,28 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun setAliasEnabled(aliasSuffix: String, enabled: Boolean) {
+        val component = ComponentName(packageName, "$packageName$aliasSuffix")
+        val state = if (enabled) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+    }
+
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        val componentClass = intent.component?.className.orEmpty()
+        if (componentClass.endsWith(".NormalBrowserLauncherAlias")) {
+            launchBrowserOnStart = true
+            return
+        }
+        if (componentClass.endsWith(".BrowserUrlHandlerAlias")) {
+            launchBrowserOnStart = true
+            initialBrowserUrl = intent.dataString
+            return
+        }
         val data = intent.data
         if (intent.action == Intent.ACTION_VIEW &&
             data != null &&

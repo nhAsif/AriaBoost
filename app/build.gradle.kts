@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":component:system"))
     implementation(project(":component:scheduler"))
     implementation(project(":component:extractors"))
+    implementation(project(":component:browser"))
     implementation(project(":integration:download-engine"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
@@ -77,6 +78,7 @@ dependencies {
     implementation(project(":feature:downloads"))
     implementation(project(":feature:scheduler"))
     implementation(project(":feature:grabber"))
+    implementation(project(":feature:browser"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

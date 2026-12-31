@@ -46,6 +46,9 @@ import com.ariaboost.app.component.downloads.DownloadErrorAction
 import com.ariaboost.app.component.downloads.DownloadKind
 import com.ariaboost.app.component.downloads.ScheduleConfigEntity
 import com.ariaboost.app.component.extractors.BatchPatternConfig
+import com.ariaboost.app.feature.browser.BrowserScreen
+import com.ariaboost.app.feature.browser.BrowserViewModel
+import com.ariaboost.app.feature.browser.IncognitoActivity
 import com.ariaboost.app.feature.details.DetailsEvent
 import com.ariaboost.app.feature.details.DetailsScreen
 import com.ariaboost.app.feature.details.DetailsViewModel
@@ -82,6 +85,12 @@ fun AriaBoostRoot(
     detailsViewModel: DetailsViewModel,
     settingsViewModel: SettingsViewModel,
     grabberViewModel: GrabberViewModel,
+    browserViewModel: BrowserViewModel,
+    initialShowBrowser: Boolean = false,
+    initialBrowserUrl: String? = null,
+    onToggleNormalLauncher: (Boolean) -> Unit = {},
+    onToggleIncognitoLauncher: (Boolean) -> Unit = {},
+    onToggleBrowserUrlHandler: (Boolean) -> Unit = {},
     scheduleConfigFlow: Flow<ScheduleConfigEntity?> = emptyFlow(),
     onSaveScheduleConfig: suspend (ScheduleConfigEntity) -> Unit = {},
     onEnqueueBatch: suspend (BatchPatternConfig, AddDownloadRequest) -> Int = { _, _ -> 0 },
@@ -101,6 +110,7 @@ fun AriaBoostRoot(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showScheduler by rememberSaveable { mutableStateOf(false) }
     var showGrabber by rememberSaveable { mutableStateOf(false) }
+    var showBrowser by rememberSaveable { mutableStateOf(initialShowBrowser) }
     var showBatchSheet by rememberSaveable { mutableStateOf(false) }
     val scheduleConfig by scheduleConfigFlow.collectAsState(initial = ScheduleConfigEntity())
     val coroutineScope = rememberCoroutineScope()
@@ -173,8 +183,8 @@ fun AriaBoostRoot(
                     runCatching { context.startActivity(Intent.createChooser(send, event.title)) }
                 }
                 is DownloadsEvent.OpenUrlInBrowser -> {
-                    val view = Intent(Intent.ACTION_VIEW, Uri.parse(event.url))
-                    runCatching { context.startActivity(view) }
+                    browserViewModel.openUrlInNewTab(event.url, select = true)
+                    showBrowser = true
                 }
             }
         }
@@ -234,9 +244,10 @@ fun AriaBoostRoot(
     }
 
     BackHandler(
-        enabled = showGrabber || showScheduler || showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
+        enabled = showBrowser || showGrabber || showScheduler || showSettings || detailsState.activeDetailId != null || downloadsState.selectedIds.isNotEmpty(),
     ) {
         when {
+            showBrowser -> showBrowser = false
             showGrabber -> showGrabber = false
             showScheduler -> showScheduler = false
             showSettings -> showSettings = false
@@ -257,7 +268,33 @@ fun AriaBoostRoot(
         Box(
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (showGrabber) {
+            if (showBrowser) {
+                BrowserScreen(
+                    viewModel = browserViewModel,
+                    initialUrl = initialBrowserUrl,
+                    onReturnToDownloads = { showBrowser = false },
+                    onExitBrowser = { showBrowser = false },
+                    onDownloadRequested = { url, fileName, _, _, _, _ ->
+                        downloadsViewModel.handleIncomingLink(
+                            rawLink = url,
+                            fileNameOverride = fileName.orEmpty(),
+                        )
+                        showBrowser = false
+                    },
+                    onOpenIncognitoWindow = { url ->
+                        runCatching {
+                            context.startActivity(
+                                Intent(context, IncognitoActivity::class.java).apply {
+                                    if (!url.isNullOrBlank()) data = Uri.parse(url)
+                                },
+                            )
+                        }
+                    },
+                    onToggleNormalLauncher = onToggleNormalLauncher,
+                    onToggleIncognitoLauncher = onToggleIncognitoLauncher,
+                    onToggleBrowserUrlHandler = onToggleBrowserUrlHandler,
+                )
+            } else if (showGrabber) {
                 GrabberScreen(
                     state = grabberState,
                     onBack = { showGrabber = false },
