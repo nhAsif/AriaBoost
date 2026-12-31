@@ -39,18 +39,36 @@ enum class EngineType {
 
 enum class FilterTab(val label: String) {
     ALL("All"),
-    ACTIVE("Active"),
-    DONE("Done"),
-    FAILED("Failed"),
+    DOWNLOADING("Downloading"),
+    FINISHED("Finished"),
+    ERROR("Error"),
+    SCHEDULED("Scheduled"),
+}
+
+enum class TimeFilter(val label: String) {
+    ALL("Any time"),
+    TODAY("Today"),
+    YESTERDAY("Yesterday"),
+    THIS_WEEK("This week"),
+    THIS_MONTH("This month"),
 }
 
 enum class SortOrder(val label: String) {
-    NEWEST("Newest"),
-    NAME("Name"),
-    SIZE("Size"),
+    DATE_DESC("Date (newest)"),
+    DATE_ASC("Date (oldest)"),
+    NAME_ASC("Name (A-Z)"),
+    NAME_DESC("Name (Z-A)"),
+    SIZE_DESC("Size (largest)"),
+    SIZE_ASC("Size (smallest)"),
     PROGRESS("Progress"),
-    QUEUE("Queue order"),
+    CUSTOM("Custom order"),
 }
+
+data class ChunkProgress(
+    val startFraction: Float,
+    val endFraction: Float,
+    val active: Boolean = false,
+)
 
 @Serializable
 data class TaskAuthSecrets(

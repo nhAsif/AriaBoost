@@ -105,6 +105,18 @@ interface DownloadDao {
 
     @Query("DELETE FROM downloads WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
+
+    @Query("UPDATE downloads SET customOrder = :order WHERE id = :id")
+    suspend fun updateCustomOrder(id: String, order: Int)
+
+    @Query("UPDATE downloads SET status = :status, downloadSpeed = 0, updatedAt = :updatedAt WHERE id IN (:ids)")
+    suspend fun updateStatusBatch(ids: List<String>, status: String, updatedAt: Long)
+
+    @Query("DELETE FROM downloads WHERE status = 'COMPLETE'")
+    suspend fun deleteAllComplete()
+
+    @Query("DELETE FROM downloads")
+    suspend fun deleteAll()
 }
 
 @Database(
