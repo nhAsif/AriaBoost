@@ -106,19 +106,93 @@ object DownloadUtils {
         }
     }
 
-    fun formatSpeed(bytesPerSec: Long): String {
-        return if (bytesPerSec <= 0L) "0 B/s" else "${formatBytes(bytesPerSec)}/s"
+    fun formatSpeed(bytesPerSec: Long, useBitsPerSecond: Boolean = false): String {
+        if (bytesPerSec <= 0L) return if (useBitsPerSecond) "0 bps" else "0 B/s"
+        if (!useBitsPerSecond) return "${formatBytes(bytesPerSec)}/s"
+        val bitsPerSec = bytesPerSec * 8.0
+        val units = arrayOf("bps", "Kbps", "Mbps", "Gbps", "Tbps")
+        var value = bitsPerSec
+        var unit = 0
+        while (value >= 1000.0 && unit < units.lastIndex) {
+            value /= 1000.0
+            unit++
+        }
+        return if (unit == 0) {
+            "${bytesPerSec * 8L} bps"
+        } else {
+            String.format(Locale.US, if (value >= 100) "%.0f %s" else "%.1f %s", value, units[unit])
+        }
     }
 
-    fun formatEta(remainingBytes: Long, speedBytesPerSec: Long): String {
-        if (remainingBytes <= 0L || speedBytesPerSec <= 0L) return "--"
-        val seconds = remainingBytes / speedBytesPerSec
+    fun formatDuration(millis: Long): String {
+        if (millis <= 0L) return "0s"
+        val seconds = millis / 1000L
         return when {
             seconds < 60 -> "${seconds}s"
             seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s"
             seconds < 86_400 -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
             else -> "${seconds / 86_400}d ${(seconds % 86_400) / 3600}h"
         }
+    }
+
+    fun formatEta(remainingBytes: Long, speedBytesPerSec: Long): String {
+        if (remainingBytes <= 0L || speedBytesPerSec <= 0L) return "--"
+        val seconds = remainingBytes / speedBytesPerSec
+        return formatDuration(seconds * 1000L)
+    }
+
+    fun formatProgressText(
+        template: String,
+        completedBytes: Long,
+        totalBytes: Long,
+        speedBytesPerSec: Long,
+        activeTimeMs: Long = 0L,
+        fileName: String = "",
+        useBitsPerSecond: Boolean = false,
+        includeActiveTimeInEta: Boolean = false,
+    ): String {
+        val percent = if (totalBytes > 0L) {
+            ((completedBytes.toDouble() / totalBytes.toDouble()) * 100.0).coerceIn(0.0, 100.0)
+        } else {
+            0.0
+        }
+        val percentStr = if (totalBytes > 0L) String.format(Locale.US, "%.0f%%", percent) else "--%"
+        val sizeStr = if (totalBytes > 0L) {
+            "${formatBytes(completedBytes)} / ${formatBytes(totalBytes)}"
+        } else {
+            formatBytes(completedBytes)
+        }
+        val speedStr = formatSpeed(speedBytesPerSec, useBitsPerSecond)
+        val rawEta = formatEta((totalBytes - completedBytes).coerceAtLeast(0L), speedBytesPerSec)
+        val etaStr = if (includeActiveTimeInEta && activeTimeMs > 0L) {
+            "$rawEta (${formatDuration(activeTimeMs)})"
+        } else {
+            rawEta
+        }
+        return template
+            .replace("{percent}", percentStr)
+            .replace("{size}", sizeStr)
+            .replace("{done}", formatBytes(completedBytes))
+            .replace("{total}", if (totalBytes > 0L) formatBytes(totalBytes) else "Unknown")
+            .replace("{speed}", speedStr)
+            .replace("{eta}", etaStr)
+            .replace("{name}", fileName)
+            .replace("  ", " ")
+            .trim()
+    }
+
+    fun replaceOrAppendExtension(rawFileName: String, rawExtension: String): String {
+        val cleanExt = rawExtension.trim().removePrefix(".").lowercase(Locale.US)
+        if (cleanExt.isEmpty()) return sanitizeFilename(rawFileName)
+        val base = sanitizeFilename(rawFileName, "download")
+        val dot = base.lastIndexOf('.')
+        val stem = if (dot > 0 && base.length - dot <= 12) base.substring(0, dot) else base
+        return sanitizeFilename("$stem.$cleanExt", "download.$cleanExt")
+    }
+
+    fun isSecureUrl(rawUrl: String): Boolean {
+        val lower = rawUrl.trim().lowercase(Locale.US)
+        return lower.startsWith("https://") || lower.startsWith("sftp://")
     }
 
     fun formatTimestamp(millis: Long): String {

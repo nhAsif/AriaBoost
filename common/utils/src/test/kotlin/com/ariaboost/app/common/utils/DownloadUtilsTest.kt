@@ -53,6 +53,31 @@ class DownloadUtilsTest {
         assertEquals("0 B", DownloadUtils.formatBytes(0))
         assertEquals("1.5 MB", DownloadUtils.formatBytes(1_572_864))
         assertEquals("2.0 MB/s", DownloadUtils.formatSpeed(2 * 1024 * 1024L))
+        assertEquals("0 bps", DownloadUtils.formatSpeed(0, useBitsPerSecond = true))
+        assertEquals("8.0 Mbps", DownloadUtils.formatSpeed(1_000_000L, useBitsPerSecond = true))
         assertEquals("2m 0s", DownloadUtils.formatEta(120_000L, 1_000L))
+        assertEquals("1h 1m", DownloadUtils.formatDuration(3_660_000L))
+    }
+
+    @Test
+    fun formatsProgressTemplateAndExtensions() {
+        val text = DownloadUtils.formatProgressText(
+            template = "{percent} - {size} - {speed} - {eta}",
+            completedBytes = 500_000L,
+            totalBytes = 1_000_000L,
+            speedBytesPerSec = 100_000L,
+            activeTimeMs = 12_000L,
+            useBitsPerSecond = true,
+            includeActiveTimeInEta = true,
+        )
+        assertTrue(text.startsWith("50%"))
+        assertTrue(text.contains("800.0 Kbps"))
+        assertTrue(text.contains("5s (12s)"))
+
+        assertEquals("movie.mkv", DownloadUtils.replaceOrAppendExtension("movie.mp4", ".mkv"))
+        assertEquals("archive.zip", DownloadUtils.replaceOrAppendExtension("archive", "zip"))
+        assertTrue(DownloadUtils.isSecureUrl("https://example.com/a"))
+        assertTrue(DownloadUtils.isSecureUrl("sftp://example.com/a"))
+        assertFalse(DownloadUtils.isSecureUrl("http://example.com/a"))
     }
 }
