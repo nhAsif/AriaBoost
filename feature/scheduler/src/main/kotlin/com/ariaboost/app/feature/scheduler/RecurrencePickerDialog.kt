@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +38,7 @@ private val weekdayLabels = listOf(
     7 to "Sun",
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RecurrencePickerDialog(
     initial: ScheduleRecurrence,
@@ -63,7 +64,7 @@ fun RecurrencePickerDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
             ) {
-                Text("Repeat pattern", style = MaterialTheme.typography.titleSmall)
+                Text("Repeat pattern", style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs),
                 ) {
@@ -88,7 +89,7 @@ fun RecurrencePickerDialog(
                 }
 
                 if (type == RecurrenceType.WEEKLY) {
-                    Text("Days of week", style = MaterialTheme.typography.titleSmall)
+                    Text("Days of week", style = MaterialTheme.typography.titleSmallEmphasized)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs),
                     ) {
@@ -117,7 +118,7 @@ fun RecurrencePickerDialog(
                 }
 
                 if (type == RecurrenceType.MONTHLY_NTH_WEEKDAY) {
-                    Text("Which week", style = MaterialTheme.typography.titleSmall)
+                    Text("Which week", style = MaterialTheme.typography.titleSmallEmphasized)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs)) {
                         listOf(1 to "1st", 2 to "2nd", 3 to "3rd", 4 to "4th", -1 to "Last").forEach { (n, label) ->
                             FilterChip(
@@ -138,7 +139,7 @@ fun RecurrencePickerDialog(
                     }
                 }
 
-                Text("Ends", style = MaterialTheme.typography.titleSmall)
+                Text("Ends", style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs)) {
                     RecurrenceEndType.entries.forEach { option ->
                         FilterChip(

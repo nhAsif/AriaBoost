@@ -1,7 +1,6 @@
 package com.ariaboost.app.feature.scheduler
 
 import android.app.Activity
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -18,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +28,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +54,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SchedulerScreen(
     config: ScheduleConfigEntity,
@@ -61,10 +66,13 @@ fun SchedulerScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showRecurrence by remember { mutableStateOf(false) }
     var showTroubleshoot by remember { mutableStateOf(false) }
     var editingRetry by remember { mutableStateOf(false) }
     var editingSpeed by remember { mutableStateOf(false) }
+    var pickingStartTime by remember { mutableStateOf(false) }
+    var pickingStopTime by remember { mutableStateOf(false) }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -93,10 +101,11 @@ fun SchedulerScreen(
         String.format(Locale.US, "%02d:%02d", hour.coerceIn(0, 23), minute.coerceIn(0, 59))
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("Scheduler") },
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = "Back")
@@ -141,22 +150,12 @@ fun SchedulerScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Timing",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
             ListItem(
-                onClick = {
-                    TimePickerDialog(
-                        context,
-                        { _, h, m ->
-                            onSaveConfig(config.copy(startHour = h, startMinute = m, updatedAt = System.currentTimeMillis()))
-                        },
-                        config.startHour,
-                        config.startMinute,
-                        true,
-                    ).show()
-                },
+                onClick = { pickingStartTime = true },
                 supportingContent = { Text(formatTime(config.startHour, config.startMinute)) },
             ) { Text("Start time") }
 
@@ -175,17 +174,7 @@ fun SchedulerScreen(
 
             if (config.stopEnabled) {
                 ListItem(
-                    onClick = {
-                        TimePickerDialog(
-                            context,
-                            { _, h, m ->
-                                onSaveConfig(config.copy(stopHour = h, stopMinute = m, updatedAt = System.currentTimeMillis()))
-                            },
-                            config.stopHour,
-                            config.stopMinute,
-                            true,
-                        ).show()
-                    },
+                    onClick = { pickingStopTime = true },
                     supportingContent = { Text(formatTime(config.stopHour, config.stopMinute)) },
                 ) { Text("Stop time") }
             }
@@ -211,7 +200,7 @@ fun SchedulerScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Network & limits",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -283,7 +272,7 @@ fun SchedulerScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Queue & alerts",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -351,6 +340,68 @@ fun SchedulerScreen(
                 onClick = { showTroubleshoot = true },
                 supportingContent = { Text("Exact alarm, battery optimization & OEM tips") },
             ) { Text("Scheduler not working?") }
+        }
+    }
+
+    if (pickingStartTime) {
+        val state = rememberTimePickerState(
+            initialHour = config.startHour.coerceIn(0, 23),
+            initialMinute = config.startMinute.coerceIn(0, 59),
+            is24Hour = true,
+        )
+        TimePickerDialog(
+            onDismissRequest = { pickingStartTime = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickingStartTime = false
+                        onSaveConfig(
+                            config.copy(
+                                startHour = state.hour,
+                                startMinute = state.minute,
+                                updatedAt = System.currentTimeMillis(),
+                            ),
+                        )
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickingStartTime = false }) { Text("Cancel") }
+            },
+            title = { Text("Start time") },
+        ) {
+            TimePicker(state = state)
+        }
+    }
+
+    if (pickingStopTime) {
+        val state = rememberTimePickerState(
+            initialHour = config.stopHour.coerceIn(0, 23),
+            initialMinute = config.stopMinute.coerceIn(0, 59),
+            is24Hour = true,
+        )
+        TimePickerDialog(
+            onDismissRequest = { pickingStopTime = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickingStopTime = false
+                        onSaveConfig(
+                            config.copy(
+                                stopHour = state.hour,
+                                stopMinute = state.minute,
+                                updatedAt = System.currentTimeMillis(),
+                            ),
+                        )
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickingStopTime = false }) { Text("Cancel") }
+            },
+            title = { Text("Stop time") },
+        ) {
+            TimePicker(state = state)
         }
     }
 

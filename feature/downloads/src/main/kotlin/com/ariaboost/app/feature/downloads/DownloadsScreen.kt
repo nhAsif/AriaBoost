@@ -32,9 +32,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -52,12 +52,12 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -67,9 +67,10 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -173,7 +174,7 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val railState = rememberWideNavigationRailState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -212,68 +213,14 @@ fun DownloadsScreen(
         else -> "${globalStat.activeCount} active, $totalTaskCount total"
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        modifier = modifier,
-        drawerContent = {
-            ModalDrawerSheet {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = AriaBoostSpacing.Lg),
-                ) {
-                    Text(
-                        text = "Filters",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = AriaBoostSpacing.Xl, vertical = AriaBoostSpacing.Sm),
-                    )
-                    Text(
-                        text = "File type",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = AriaBoostSpacing.Xl, vertical = AriaBoostSpacing.Xs),
-                    )
-                    DownloadCategory.entries.forEach { cat ->
-                        NavigationDrawerItem(
-                            label = { Text(cat.label) },
-                            selected = uiState.selectedCategory == cat,
-                            onClick = {
-                                onCategoryChange(cat)
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = AriaBoostSpacing.Md),
-                        )
-                    }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Md))
-                    Text(
-                        text = "Time",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = AriaBoostSpacing.Xl, vertical = AriaBoostSpacing.Xs),
-                    )
-                    TimeFilter.entries.forEach { tf ->
-                        NavigationDrawerItem(
-                            label = { Text(tf.label) },
-                            selected = uiState.selectedTimeFilter == tf,
-                            onClick = {
-                                onTimeFilterChange(tf)
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = AriaBoostSpacing.Md),
-                        )
-                    }
-                }
-            }
-        },
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 MediumFlexibleTopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(painterResource(DesignR.drawable.ic_menu), contentDescription = "Open filters drawer")
+                        IconButton(onClick = { scope.launch { railState.expand() } }) {
+                            Icon(painterResource(DesignR.drawable.ic_menu), contentDescription = "Open filters menu")
                         }
                     },
                     title = {
@@ -303,20 +250,31 @@ fun DownloadsScreen(
                             IconButton(onClick = { sortMenuExpanded = true }) {
                                 Icon(painterResource(DesignR.drawable.ic_sort), contentDescription = "Sort downloads")
                             }
-                            DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                                SortOrder.entries.forEach { order ->
-                                    DropdownMenuItem(
-                                        text = { Text(order.label) },
-                                        trailingIcon = if (uiState.sortOrder == order) {
-                                            { Icon(painterResource(DesignR.drawable.ic_check), contentDescription = null) }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = {
-                                            onSortChange(order)
-                                            sortMenuExpanded = false
-                                        },
-                                    )
+                            DropdownMenuPopup(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false },
+                            ) {
+                                val sortEntries = SortOrder.entries
+                                DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                                    sortEntries.forEachIndexed { index, order ->
+                                        SelectableDropdownMenuItem(
+                                            selected = uiState.sortOrder == order,
+                                            onClick = {
+                                                onSortChange(order)
+                                                sortMenuExpanded = false
+                                            },
+                                            text = { Text(order.label) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painterResource(
+                                                        if (uiState.sortOrder == order) DesignR.drawable.ic_check else DesignR.drawable.ic_sort,
+                                                    ),
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            shapes = MenuDefaults.itemShape(index, sortEntries.size),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -324,21 +282,65 @@ fun DownloadsScreen(
                             IconButton(onClick = { bulkMenuExpanded = true }) {
                                 Icon(painterResource(DesignR.drawable.ic_more_vert), contentDescription = "More queue actions")
                             }
-                            DropdownMenu(expanded = bulkMenuExpanded, onDismissRequest = { bulkMenuExpanded = false }) {
-                                DropdownMenuItem(text = { Text("Start all") }, onClick = { bulkMenuExpanded = false; onStartAll() })
-                                DropdownMenuItem(text = { Text("Pause all") }, onClick = { bulkMenuExpanded = false; onPauseAll() })
-                                DropdownMenuItem(text = { Text("Select all") }, onClick = { bulkMenuExpanded = false; onSelectAll() })
-                                HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Import downloads") }, onClick = { bulkMenuExpanded = false; importDialogOpen = true })
-                                DropdownMenuItem(text = { Text("Export links") }, onClick = { bulkMenuExpanded = false; onExportLinks() })
-                                DropdownMenuItem(text = { Text("Export JSON backup") }, onClick = { bulkMenuExpanded = false; onExportJson() })
-                                HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Storage info") }, onClick = { bulkMenuExpanded = false; onShowStorageInfo(true) })
-                                DropdownMenuItem(text = { Text("Remove leftover part files") }, onClick = { bulkMenuExpanded = false; onRemoveLeftoverPartFiles() })
-                                DropdownMenuItem(text = { Text("Remove all finished") }, onClick = { bulkMenuExpanded = false; onRemoveAllFinished(false) })
-                                DropdownMenuItem(text = { Text("Remove all") }, onClick = { bulkMenuExpanded = false; onRemoveAll(false) })
-                                HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Settings") }, onClick = { bulkMenuExpanded = false; onOpenSettings() })
+                            DropdownMenuPopup(
+                                expanded = bulkMenuExpanded,
+                                onDismissRequest = { bulkMenuExpanded = false },
+                            ) {
+                                val menuGroups = listOf(
+                                    listOf(
+                                        QueueMenuEntry("Start all", DesignR.drawable.ic_play) { onStartAll() },
+                                        QueueMenuEntry("Pause all", DesignR.drawable.ic_pause) { onPauseAll() },
+                                        QueueMenuEntry("Select all", DesignR.drawable.ic_select_all) { onSelectAll() },
+                                    ),
+                                    listOf(
+                                        QueueMenuEntry("Import downloads", DesignR.drawable.ic_import) { importDialogOpen = true },
+                                        QueueMenuEntry("Export links", DesignR.drawable.ic_link) { onExportLinks() },
+                                        QueueMenuEntry("Export JSON backup", DesignR.drawable.ic_export) { onExportJson() },
+                                    ),
+                                    listOf(
+                                        QueueMenuEntry("Storage info", DesignR.drawable.ic_storage) { onShowStorageInfo(true) },
+                                        QueueMenuEntry("Remove leftover part files", DesignR.drawable.ic_cleaning) { onRemoveLeftoverPartFiles() },
+                                        QueueMenuEntry("Remove all finished", DesignR.drawable.ic_delete_sweep) { onRemoveAllFinished(false) },
+                                        QueueMenuEntry("Remove all", DesignR.drawable.ic_delete, destructive = true) { onRemoveAll(false) },
+                                    ),
+                                    listOf(
+                                        QueueMenuEntry("Settings", DesignR.drawable.ic_settings) { onOpenSettings() },
+                                    ),
+                                )
+                                menuGroups.forEachIndexed { groupIndex, items ->
+                                    if (groupIndex > 0) {
+                                        Spacer(Modifier.height(AriaBoostSpacing.Xs))
+                                    }
+                                    DropdownMenuGroup(
+                                        shapes = MenuDefaults.groupShape(groupIndex, menuGroups.size),
+                                    ) {
+                                        items.forEach { entry ->
+                                            val tint = if (entry.destructive) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                            DropdownMenuItem(
+                                                text = { Text(entry.label, color = tint) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        painterResource(entry.iconRes),
+                                                        contentDescription = null,
+                                                        tint = if (entry.destructive) {
+                                                            MaterialTheme.colorScheme.error
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                    )
+                                                },
+                                                onClick = {
+                                                    bulkMenuExpanded = false
+                                                    entry.onClick()
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     },
@@ -690,6 +692,91 @@ fun DownloadsScreen(
                 }
             }
         }
+
+        ModalWideNavigationRail(
+            state = railState,
+            hideOnCollapse = true,
+            header = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AriaBoostSpacing.Lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Filters",
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                    IconButton(onClick = { scope.launch { railState.collapse() } }) {
+                        Icon(painterResource(DesignR.drawable.ic_close), contentDescription = "Close filters menu")
+                    }
+                }
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = AriaBoostSpacing.Lg),
+            ) {
+                Text(
+                    text = "File type",
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = AriaBoostSpacing.Xl, vertical = AriaBoostSpacing.Sm),
+                )
+                DownloadCategory.entries.forEach { cat ->
+                    val count = if (cat == DownloadCategory.ALL) allTasks.size else allTasks.count { it.category == cat }
+                    val labelText = if (settings.showTabCounts && count > 0) "${cat.label} ($count)" else cat.label
+                    WideNavigationRailItem(
+                        railExpanded = true,
+                        selected = uiState.selectedCategory == cat,
+                        onClick = {
+                            onCategoryChange(cat)
+                            scope.launch { railState.collapse() }
+                        },
+                        icon = { Icon(painterResource(categoryIconRes(cat)), contentDescription = null) },
+                        label = { Text(labelText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm, horizontal = AriaBoostSpacing.Lg),
+                )
+                Text(
+                    text = "Time",
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = AriaBoostSpacing.Xl, vertical = AriaBoostSpacing.Sm),
+                )
+                TimeFilter.entries.forEach { tf ->
+                    WideNavigationRailItem(
+                        railExpanded = true,
+                        selected = uiState.selectedTimeFilter == tf,
+                        onClick = {
+                            onTimeFilterChange(tf)
+                            scope.launch { railState.collapse() }
+                        },
+                        icon = { Icon(painterResource(timeFilterIconRes(tf)), contentDescription = null) },
+                        label = { Text(tf.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm, horizontal = AriaBoostSpacing.Lg),
+                )
+                WideNavigationRailItem(
+                    railExpanded = true,
+                    selected = false,
+                    onClick = {
+                        scope.launch { railState.collapse() }
+                        onOpenSettings()
+                    },
+                    icon = { Icon(painterResource(DesignR.drawable.ic_settings), contentDescription = null) },
+                    label = { Text("Settings") },
+                )
+            }
+        }
     }
 
     if (uiState.showStorageInfoDialog) {
@@ -800,6 +887,34 @@ fun DownloadsScreen(
     }
 }
 
+private data class QueueMenuEntry(
+    val label: String,
+    val iconRes: Int,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+private fun categoryIconRes(category: DownloadCategory): Int = when (category) {
+    DownloadCategory.ALL -> DesignR.drawable.ic_category
+    DownloadCategory.VIDEO -> DesignR.drawable.ic_video
+    DownloadCategory.AUDIO -> DesignR.drawable.ic_audio
+    DownloadCategory.IMAGES -> DesignR.drawable.ic_image
+    DownloadCategory.DOCUMENTS -> DesignR.drawable.ic_file
+    DownloadCategory.ARCHIVES -> DesignR.drawable.ic_archive
+    DownloadCategory.APPS -> DesignR.drawable.ic_apk
+    DownloadCategory.TORRENTS -> DesignR.drawable.ic_magnet
+    DownloadCategory.SUBTITLES -> DesignR.drawable.ic_subtitles
+    DownloadCategory.OTHER -> DesignR.drawable.ic_more_horiz
+}
+
+private fun timeFilterIconRes(filter: TimeFilter): Int = when (filter) {
+    TimeFilter.ALL -> DesignR.drawable.ic_schedule
+    TimeFilter.TODAY -> DesignR.drawable.ic_today
+    TimeFilter.YESTERDAY -> DesignR.drawable.ic_history
+    TimeFilter.THIS_WEEK -> DesignR.drawable.ic_calendar_week
+    TimeFilter.THIS_MONTH -> DesignR.drawable.ic_calendar_month
+}
+
 private fun copyToClipboard(context: Context, label: String, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
@@ -905,6 +1020,10 @@ private fun DownloadListRow(
         selected = selected || isActiveDetail,
         onClick = onClick,
         onLongClick = onLongClick,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        ),
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         leadingContent = {
             if (selectionMode) {

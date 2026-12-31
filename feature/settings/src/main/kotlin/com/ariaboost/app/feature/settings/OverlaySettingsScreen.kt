@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,13 +29,17 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.ariaboost.app.common.ui.AriaBoostSpacing
@@ -52,7 +57,7 @@ private val overlayFieldOptions = listOf(
     "SIZE" to "Size",
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun OverlaySettingsScreen(
     settings: AppSettings,
@@ -61,6 +66,7 @@ fun OverlaySettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val previewController = remember { OverlayProgressController(context) }
     var textColor by remember(settings.overlayTextColorHex) { mutableStateOf(settings.overlayTextColorHex) }
     var bgColor by remember(settings.overlayBackgroundColorHex) { mutableStateOf(settings.overlayBackgroundColorHex) }
@@ -83,10 +89,11 @@ fun OverlaySettingsScreen(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("Overlay progress window") },
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = "Back")
@@ -173,7 +180,7 @@ fun OverlaySettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Information shown",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -202,7 +209,7 @@ fun OverlaySettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Size & text",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -219,7 +226,7 @@ fun OverlaySettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Colors (ARGB hex)",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -263,7 +270,7 @@ fun OverlaySettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             Text(
                 "Position & offsets",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Xs),
             )
@@ -305,6 +312,7 @@ fun OverlaySettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OverlaySliderRow(
     title: String,
@@ -313,6 +321,17 @@ private fun OverlaySliderRow(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
+    val coerced = value.coerceIn(range.start, range.endInclusive)
+    val sliderState = rememberSliderState(
+        coerced,
+        0,
+        range,
+    )
+    LaunchedEffect(coerced) {
+        if (sliderState.value != coerced) {
+            sliderState.value = coerced
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -320,9 +339,11 @@ private fun OverlaySliderRow(
     ) {
         Text("$title: $valueLabel", style = MaterialTheme.typography.bodyMedium)
         Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
+            state = sliderState,
+            onValueChange = {
+                sliderState.value = it
+                onValueChange(it)
+            },
         )
     }
 }

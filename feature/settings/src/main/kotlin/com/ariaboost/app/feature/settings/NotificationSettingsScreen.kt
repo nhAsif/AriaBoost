@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,12 +25,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.ariaboost.app.common.ui.AriaBoostSpacing
@@ -43,7 +48,7 @@ private enum class RingtoneTarget {
     COMPLETE_ALL,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NotificationSettingsScreen(
     settings: AppSettings,
@@ -53,6 +58,7 @@ fun NotificationSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var activeRingtoneTarget by remember { mutableStateOf<RingtoneTarget?>(null) }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(
@@ -98,10 +104,11 @@ fun NotificationSettingsScreen(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("Notifications") },
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = "Back")
@@ -299,11 +306,12 @@ fun NotificationSettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(
             start = AriaBoostSpacing.Lg,
@@ -335,12 +343,24 @@ private fun SwitchRow(
     ) { Text(title) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DurationSlider(
     title: String,
     valueMs: Int,
     onValueChange: (Int) -> Unit,
 ) {
+    val sliderState = rememberSliderState(
+        valueMs.toFloat().coerceIn(0f, 100f),
+        9,
+        0f..100f,
+    )
+    LaunchedEffect(valueMs) {
+        val target = valueMs.toFloat().coerceIn(0f, 100f)
+        if (sliderState.value != target) {
+            sliderState.value = target
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -348,10 +368,11 @@ private fun DurationSlider(
     ) {
         Text("$title: ${valueMs} ms", style = MaterialTheme.typography.bodyMedium)
         Slider(
-            value = valueMs.toFloat(),
-            onValueChange = { onValueChange((it / 10f).toInt() * 10) },
-            valueRange = 0f..100f,
-            steps = 9,
+            state = sliderState,
+            onValueChange = {
+                sliderState.value = it
+                onValueChange((it / 10f).toInt() * 10)
+            },
         )
     }
 }

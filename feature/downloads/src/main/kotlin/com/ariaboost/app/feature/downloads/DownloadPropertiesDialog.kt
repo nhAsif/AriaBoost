@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,6 +18,7 @@ import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.utils.DownloadUtils
 import com.ariaboost.app.component.downloads.DownloadTask
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DownloadPropertiesDialog(
     task: DownloadTask,
@@ -28,7 +30,7 @@ fun DownloadPropertiesDialog(
         title = {
             Text(
                 text = "Properties",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
             )
         },
         text = {

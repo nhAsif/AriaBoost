@@ -263,7 +263,6 @@ fun DockedQueueProgressBar(
     Surface(
         modifier = surfaceModifier,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
     ) {
         Column(
             modifier = Modifier
