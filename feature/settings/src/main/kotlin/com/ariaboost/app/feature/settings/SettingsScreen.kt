@@ -62,6 +62,7 @@ private enum class SettingsSubPage {
     NOTIFICATION_OPT_OUTS,
     OVERLAY,
     AUTOMATION,
+    TORRENT,
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -156,6 +157,15 @@ fun SettingsScreen(
             }
             SettingsSubPage.AUTOMATION -> {
                 AutomationSettingsScreen(
+                    settings = settings,
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onUpdateSettings = onUpdateSettings,
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.TORRENT -> {
+                TorrentSettingsScreen(
                     settings = settings,
                     onBack = { subPage = SettingsSubPage.MAIN },
                     onUpdateSettings = onUpdateSettings,
@@ -266,6 +276,14 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = AriaBoostSpacing.Sm))
             SectionHeader("BitTorrent")
+            ListItem(
+                onClick = { subPage = SettingsSubPage.TORRENT },
+                supportingContent = {
+                    Text(
+                        if (settings.torrentDisabled) "Disabled" else "Discovery, trackers, encryption, IP filter, and performance",
+                    )
+                },
+            ) { Text("Advanced BitTorrent settings") }
             ListItem(
                 onClick = {
                     editingIntSetting = IntSettingDialog(

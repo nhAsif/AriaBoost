@@ -31,5 +31,11 @@ object SettingsRegistry {
         SettingsRegistryEntry("overlay", "Overlay progress window", "Floating on-top progress box over other apps", "Alerts", listOf("floating", "bubble", "window")),
         SettingsRegistryEntry("scheduler", "Scheduler", "Exact-alarm download windows and recurrence rules", "Automation", listOf("alarm", "timer", "repeat")),
         SettingsRegistryEntry("automation", "Automation", "Auto-move files, prune old links, and completion behavior", "Automation", listOf("wifi", "exit", "cleanup")),
+        SettingsRegistryEntry("torrent_settings", "BitTorrent settings", "Discovery, encryption, trackers, IP filter, and disk buffer tuning", "BitTorrent", listOf("magnet", "dht", "pex", "lsd", "tracker", "ipfilter", "seed")),
+        SettingsRegistryEntry("torrent_disable", "Disable BitTorrent", "Hide torrent actions and ignore magnet/.torrent links", "BitTorrent", listOf("magnet", "off")),
+        SettingsRegistryEntry("torrent_trackers", "Default trackers", "Manage tracker list URL and automatic tracker fetching", "BitTorrent", listOf("announce", "udp", "dturl")),
+        SettingsRegistryEntry("torrent_encryption", "Torrent encryption", "Incoming/outgoing peer encryption mode and level", "BitTorrent", listOf("crypto", "arc4", "handshake")),
+        SettingsRegistryEntry("torrent_ip_filter", "IP filter", "Import .dat or .p2p blocklist file for BitTorrent", "BitTorrent", listOf("blocklist", "dat", "p2p")),
+        SettingsRegistryEntry("torrent_peer_info", "Show peer info", "Toggle live peer list tab for stability", "BitTorrent", listOf("peers", "low-end")),
     )
 }
