@@ -134,6 +134,40 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_WIFI_OFF_ON_ALL_FINISH = booleanPreferencesKey("auto_wifi_off_on_all_finish")
         val AUTO_WIFI_OFF_ONLY_ALL_FINISHED = booleanPreferencesKey("auto_wifi_off_only_all_finished")
         val ALL_DONE_BEHAVIOR = intPreferencesKey("all_done_behavior")
+        // Phase 5: BitTorrent & Magnet
+        val TORRENT_DISABLED = booleanPreferencesKey("disable_torrent")
+        val TORRENT_CLIENT_NAME = stringPreferencesKey("idm_pref_torrent_user_agent")
+        val TORRENT_RANDOM_PORT = booleanPreferencesKey("use_random_port")
+        val TORRENT_LISTEN_PORT = intPreferencesKey("custom_port_number")
+        val TORRENT_DHT_ENABLED = booleanPreferencesKey("enable_dht")
+        val TORRENT_LSD_ENABLED = booleanPreferencesKey("enable_lsd")
+        val TORRENT_PEX_ENABLED = booleanPreferencesKey("enable_pex")
+        val TORRENT_UTP_ENABLED = booleanPreferencesKey("enable_utp")
+        val TORRENT_UPNP_ENABLED = booleanPreferencesKey("enable_upnp")
+        val TORRENT_NAT_PMP_ENABLED = booleanPreferencesKey("enable_nat_pmp")
+        val TORRENT_CONTACT_ALL_TRACKERS = booleanPreferencesKey("acatracker")
+        val TORRENT_DEFAULT_TRACKERS = stringPreferencesKey("default_trackers")
+        val TORRENT_TRACKER_LIST_URL = stringPreferencesKey("dturl")
+        val TORRENT_VALIDATE_HTTPS_TRACKERS = booleanPreferencesKey("validate_https_trackers")
+        val TORRENT_FETCH_MAGNET_METADATA = booleanPreferencesKey("idm_pref_fetch_metadata")
+        val TORRENT_AUTO_SAVE_TORRENT_FILE = booleanPreferencesKey("auto_save_torrent_file")
+        val TORRENT_AUTO_SAVE_TORRENT_DIR = stringPreferencesKey("auto_save_torrent_folder")
+        val TORRENT_ADD_TRACKERS_TO_DUPLICATE = booleanPreferencesKey("idm_pref_add_tracker_auto")
+        val TORRENT_DEFAULT_FOLDER_VIEW = booleanPreferencesKey("folder_view_default")
+        val TORRENT_SHOW_PEER_INFO = booleanPreferencesKey("idm_pref_display_peerinfo")
+        val TORRENT_ENCRYPT_INCOMING = intPreferencesKey("encrypt_incoming_connection")
+        val TORRENT_ENCRYPT_OUTGOING = intPreferencesKey("encrypt_outgoing_connection")
+        val TORRENT_ENCRYPT_LEVEL = intPreferencesKey("encrypt_level_connection")
+        val TORRENT_IP_FILTER_ENABLED = booleanPreferencesKey("enable_ip_filtering")
+        val TORRENT_IP_FILTER_PATH = stringPreferencesKey("ip_filter_path")
+        val TORRENT_SEQUENTIAL_DEFAULT = booleanPreferencesKey("sequential_download")
+        val TORRENT_FIRST_LAST_PIECES_DEFAULT = booleanPreferencesKey("torrent_first_last_pieces")
+        val TORRENT_SEED_FINISHED = booleanPreferencesKey("seed_finished_torrent")
+        val TORRENT_MAX_CONNECTIONS = intPreferencesKey("max_connection")
+        val TORRENT_MAX_PEERS = intPreferencesKey("max_peers")
+        val TORRENT_SEPARATE_DISK_THREAD = booleanPreferencesKey("torrent_disk_thread")
+        val TORRENT_HASH_MEMORY_PIECE_SIZE = intPreferencesKey("torrent_hash_piece_size")
+        val TORRENT_MERGE_DISK_WRITE_BUFFER = intPreferencesKey("torrent_merge_buffer_size")
     }
 
     private fun readSettings(prefs: Preferences): AppSettings = AppSettings(
@@ -264,6 +298,39 @@ class SettingsDataStore(private val context: Context) {
         autoWifiOffOnAllFinish = prefs[Keys.AUTO_WIFI_OFF_ON_ALL_FINISH] ?: false,
         autoWifiOffOnlyWhenAllFinished = prefs[Keys.AUTO_WIFI_OFF_ONLY_ALL_FINISHED] ?: false,
         allDoneBehavior = AllDoneBehavior.fromCode(prefs[Keys.ALL_DONE_BEHAVIOR] ?: AllDoneBehavior.DEFAULT.code),
+        torrentDisabled = prefs[Keys.TORRENT_DISABLED] ?: false,
+        torrentClientName = prefs[Keys.TORRENT_CLIENT_NAME] ?: "",
+        torrentRandomPort = prefs[Keys.TORRENT_RANDOM_PORT] ?: true,
+        torrentListenPort = (prefs[Keys.TORRENT_LISTEN_PORT] ?: 6881).coerceIn(1024, 65535),
+        torrentDhtEnabled = prefs[Keys.TORRENT_DHT_ENABLED] ?: true,
+        torrentLsdEnabled = prefs[Keys.TORRENT_LSD_ENABLED] ?: true,
+        torrentPexEnabled = prefs[Keys.TORRENT_PEX_ENABLED] ?: true,
+        torrentUtpEnabled = prefs[Keys.TORRENT_UTP_ENABLED] ?: false,
+        torrentUpnpEnabled = prefs[Keys.TORRENT_UPNP_ENABLED] ?: true,
+        torrentNatPmpEnabled = prefs[Keys.TORRENT_NAT_PMP_ENABLED] ?: true,
+        torrentContactAllTrackers = prefs[Keys.TORRENT_CONTACT_ALL_TRACKERS] ?: true,
+        torrentDefaultTrackers = prefs[Keys.TORRENT_DEFAULT_TRACKERS] ?: "",
+        torrentTrackerListUrl = prefs[Keys.TORRENT_TRACKER_LIST_URL] ?: "",
+        torrentValidateHttpsTrackers = prefs[Keys.TORRENT_VALIDATE_HTTPS_TRACKERS] ?: false,
+        torrentFetchMagnetMetadata = prefs[Keys.TORRENT_FETCH_MAGNET_METADATA] ?: true,
+        torrentAutoSaveTorrentFile = prefs[Keys.TORRENT_AUTO_SAVE_TORRENT_FILE] ?: false,
+        torrentAutoSaveTorrentDir = prefs[Keys.TORRENT_AUTO_SAVE_TORRENT_DIR]?.takeIf { it.isNotBlank() },
+        torrentAddTrackersToDuplicate = prefs[Keys.TORRENT_ADD_TRACKERS_TO_DUPLICATE] ?: false,
+        torrentDefaultFolderView = prefs[Keys.TORRENT_DEFAULT_FOLDER_VIEW] ?: false,
+        torrentShowPeerInfo = prefs[Keys.TORRENT_SHOW_PEER_INFO] ?: false,
+        torrentEncryptIncoming = TorrentEncryptionMode.fromCode(prefs[Keys.TORRENT_ENCRYPT_INCOMING] ?: TorrentEncryptionMode.PREFER.code),
+        torrentEncryptOutgoing = TorrentEncryptionMode.fromCode(prefs[Keys.TORRENT_ENCRYPT_OUTGOING] ?: TorrentEncryptionMode.PREFER.code),
+        torrentEncryptLevel = TorrentEncryptionLevel.fromCode(prefs[Keys.TORRENT_ENCRYPT_LEVEL] ?: TorrentEncryptionLevel.BOTH.code),
+        torrentIpFilterEnabled = prefs[Keys.TORRENT_IP_FILTER_ENABLED] ?: false,
+        torrentIpFilterPath = prefs[Keys.TORRENT_IP_FILTER_PATH]?.takeIf { it.isNotBlank() },
+        torrentSequentialDefault = prefs[Keys.TORRENT_SEQUENTIAL_DEFAULT] ?: false,
+        torrentFirstLastPiecesDefault = prefs[Keys.TORRENT_FIRST_LAST_PIECES_DEFAULT] ?: false,
+        torrentSeedFinished = prefs[Keys.TORRENT_SEED_FINISHED] ?: false,
+        torrentMaxConnections = (prefs[Keys.TORRENT_MAX_CONNECTIONS] ?: 500).coerceIn(1, 5000),
+        torrentMaxPeers = (prefs[Keys.TORRENT_MAX_PEERS] ?: 500).coerceIn(1, 5000),
+        torrentSeparateDiskThread = prefs[Keys.TORRENT_SEPARATE_DISK_THREAD] ?: true,
+        torrentHashMemoryPieceSizeBytes = (prefs[Keys.TORRENT_HASH_MEMORY_PIECE_SIZE] ?: 4_194_304).coerceAtLeast(0),
+        torrentMergeDiskWriteBufferBytes = (prefs[Keys.TORRENT_MERGE_DISK_WRITE_BUFFER] ?: 1_048_576).coerceAtLeast(0),
     )
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map(::readSettings)
@@ -394,6 +461,47 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.AUTO_WIFI_OFF_ON_ALL_FINISH] = next.autoWifiOffOnAllFinish
             prefs[Keys.AUTO_WIFI_OFF_ONLY_ALL_FINISHED] = next.autoWifiOffOnlyWhenAllFinished
             prefs[Keys.ALL_DONE_BEHAVIOR] = next.allDoneBehavior.code
+            prefs[Keys.TORRENT_DISABLED] = next.torrentDisabled
+            prefs[Keys.TORRENT_CLIENT_NAME] = next.torrentClientName
+            prefs[Keys.TORRENT_RANDOM_PORT] = next.torrentRandomPort
+            prefs[Keys.TORRENT_LISTEN_PORT] = next.torrentListenPort.coerceIn(1024, 65535)
+            prefs[Keys.TORRENT_DHT_ENABLED] = next.torrentDhtEnabled
+            prefs[Keys.TORRENT_LSD_ENABLED] = next.torrentLsdEnabled
+            prefs[Keys.TORRENT_PEX_ENABLED] = next.torrentPexEnabled
+            prefs[Keys.TORRENT_UTP_ENABLED] = next.torrentUtpEnabled
+            prefs[Keys.TORRENT_UPNP_ENABLED] = next.torrentUpnpEnabled
+            prefs[Keys.TORRENT_NAT_PMP_ENABLED] = next.torrentNatPmpEnabled
+            prefs[Keys.TORRENT_CONTACT_ALL_TRACKERS] = next.torrentContactAllTrackers
+            prefs[Keys.TORRENT_DEFAULT_TRACKERS] = next.torrentDefaultTrackers
+            prefs[Keys.TORRENT_TRACKER_LIST_URL] = next.torrentTrackerListUrl
+            prefs[Keys.TORRENT_VALIDATE_HTTPS_TRACKERS] = next.torrentValidateHttpsTrackers
+            prefs[Keys.TORRENT_FETCH_MAGNET_METADATA] = next.torrentFetchMagnetMetadata
+            prefs[Keys.TORRENT_AUTO_SAVE_TORRENT_FILE] = next.torrentAutoSaveTorrentFile
+            if (next.torrentAutoSaveTorrentDir.isNullOrBlank()) {
+                prefs.remove(Keys.TORRENT_AUTO_SAVE_TORRENT_DIR)
+            } else {
+                prefs[Keys.TORRENT_AUTO_SAVE_TORRENT_DIR] = next.torrentAutoSaveTorrentDir
+            }
+            prefs[Keys.TORRENT_ADD_TRACKERS_TO_DUPLICATE] = next.torrentAddTrackersToDuplicate
+            prefs[Keys.TORRENT_DEFAULT_FOLDER_VIEW] = next.torrentDefaultFolderView
+            prefs[Keys.TORRENT_SHOW_PEER_INFO] = next.torrentShowPeerInfo
+            prefs[Keys.TORRENT_ENCRYPT_INCOMING] = next.torrentEncryptIncoming.code
+            prefs[Keys.TORRENT_ENCRYPT_OUTGOING] = next.torrentEncryptOutgoing.code
+            prefs[Keys.TORRENT_ENCRYPT_LEVEL] = next.torrentEncryptLevel.code
+            prefs[Keys.TORRENT_IP_FILTER_ENABLED] = next.torrentIpFilterEnabled
+            if (next.torrentIpFilterPath.isNullOrBlank()) {
+                prefs.remove(Keys.TORRENT_IP_FILTER_PATH)
+            } else {
+                prefs[Keys.TORRENT_IP_FILTER_PATH] = next.torrentIpFilterPath
+            }
+            prefs[Keys.TORRENT_SEQUENTIAL_DEFAULT] = next.torrentSequentialDefault
+            prefs[Keys.TORRENT_FIRST_LAST_PIECES_DEFAULT] = next.torrentFirstLastPiecesDefault
+            prefs[Keys.TORRENT_SEED_FINISHED] = next.torrentSeedFinished
+            prefs[Keys.TORRENT_MAX_CONNECTIONS] = next.torrentMaxConnections.coerceIn(1, 5000)
+            prefs[Keys.TORRENT_MAX_PEERS] = next.torrentMaxPeers.coerceIn(1, 5000)
+            prefs[Keys.TORRENT_SEPARATE_DISK_THREAD] = next.torrentSeparateDiskThread
+            prefs[Keys.TORRENT_HASH_MEMORY_PIECE_SIZE] = next.torrentHashMemoryPieceSizeBytes.coerceAtLeast(0)
+            prefs[Keys.TORRENT_MERGE_DISK_WRITE_BUFFER] = next.torrentMergeDiskWriteBufferBytes.coerceAtLeast(0)
         }
     }
 }

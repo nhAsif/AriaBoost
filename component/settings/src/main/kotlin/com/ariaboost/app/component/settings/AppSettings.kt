@@ -60,6 +60,29 @@ enum class UserAgentPreset(val label: String, val userAgent: String) {
     CUSTOM("Custom", ""),
 }
 
+enum class TorrentEncryptionMode(val label: String, val code: Int) {
+    PREFER("Prefer encryption", 0),
+    REQUIRE("Require encryption", 1),
+    DISABLE("Disable encryption", 2);
+
+    companion object {
+        fun fromCode(code: Int): TorrentEncryptionMode =
+            entries.firstOrNull { it.code == code } ?: PREFER
+    }
+}
+
+enum class TorrentEncryptionLevel(val label: String, val code: Int) {
+    BOTH("Both", 0),
+    BOTH_PREFER_FULL("Both (prefer full stream)", 1),
+    HANDSHAKE_ONLY("Handshake only", 2),
+    FULL_STREAM_ONLY("Full stream only", 3);
+
+    companion object {
+        fun fromCode(code: Int): TorrentEncryptionLevel =
+            entries.firstOrNull { it.code == code } ?: BOTH
+    }
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
@@ -182,6 +205,40 @@ data class AppSettings(
     val autoWifiOffOnAllFinish: Boolean = false,
     val autoWifiOffOnlyWhenAllFinished: Boolean = false,
     val allDoneBehavior: AllDoneBehavior = AllDoneBehavior.DEFAULT,
+    // Phase 5: BitTorrent & Magnet Engine (pref_torrent.xml)
+    val torrentDisabled: Boolean = false,
+    val torrentClientName: String = "",
+    val torrentRandomPort: Boolean = true,
+    val torrentListenPort: Int = 6881,
+    val torrentDhtEnabled: Boolean = true,
+    val torrentLsdEnabled: Boolean = true,
+    val torrentPexEnabled: Boolean = true,
+    val torrentUtpEnabled: Boolean = false,
+    val torrentUpnpEnabled: Boolean = true,
+    val torrentNatPmpEnabled: Boolean = true,
+    val torrentContactAllTrackers: Boolean = true,
+    val torrentDefaultTrackers: String = "",
+    val torrentTrackerListUrl: String = "",
+    val torrentValidateHttpsTrackers: Boolean = false,
+    val torrentFetchMagnetMetadata: Boolean = true,
+    val torrentAutoSaveTorrentFile: Boolean = false,
+    val torrentAutoSaveTorrentDir: String? = null,
+    val torrentAddTrackersToDuplicate: Boolean = false,
+    val torrentDefaultFolderView: Boolean = false,
+    val torrentShowPeerInfo: Boolean = false,
+    val torrentEncryptIncoming: TorrentEncryptionMode = TorrentEncryptionMode.PREFER,
+    val torrentEncryptOutgoing: TorrentEncryptionMode = TorrentEncryptionMode.PREFER,
+    val torrentEncryptLevel: TorrentEncryptionLevel = TorrentEncryptionLevel.BOTH,
+    val torrentIpFilterEnabled: Boolean = false,
+    val torrentIpFilterPath: String? = null,
+    val torrentSequentialDefault: Boolean = false,
+    val torrentFirstLastPiecesDefault: Boolean = false,
+    val torrentSeedFinished: Boolean = false,
+    val torrentMaxConnections: Int = 500,
+    val torrentMaxPeers: Int = 500,
+    val torrentSeparateDiskThread: Boolean = true,
+    val torrentHashMemoryPieceSizeBytes: Int = 4_194_304,
+    val torrentMergeDiskWriteBufferBytes: Int = 1_048_576,
 ) {
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()

@@ -25,6 +25,7 @@ data class EngineLaunchConfig(
     val retryEnabled: Boolean = true,
     val retryCount: Int = 5,
     val retryIntervalSec: Int = 3,
+    val torrentConfig: TorrentEngineConfig? = null,
 )
 
 object Aria2ConfigGenerator {
@@ -44,7 +45,8 @@ object Aria2ConfigGenerator {
         appendLine("content-disposition-default-utf8=true")
         appendLine("remote-time=true")
         appendLine("file-allocation=${if (config.preAllocate) "trunc" else "none"}")
-        appendLine("disk-cache=16M")
+        val tc = config.torrentConfig
+        appendLine("disk-cache=${tc?.diskCacheSpec() ?: "16M"}")
         appendLine("max-concurrent-downloads=${config.maxConcurrentDownloads.coerceIn(1, 16)}")
         val clampedConnections = config.defaultConnections.coerceIn(1, ARIA2_MAX_SPLIT)
         appendLine("split=$clampedConnections")
@@ -67,16 +69,34 @@ object Aria2ConfigGenerator {
         }
         // Use Android's system resolver (getaddrinfo via netd) instead of c-ares so VPN/Private DNS work reliably.
         appendLine("async-dns=false")
-        appendLine("enable-dht=true")
+        val dhtEnabled = tc?.dhtEnabled ?: true
+        val pexEnabled = tc?.pexEnabled ?: true
+        val lpdEnabled = tc?.lsdEnabled ?: config.allowLocalPeerDiscovery
+        val effectiveSeedRatio = tc?.seedRatio ?: config.seedRatio
+        val effectiveSeedTime = if (tc != null && !tc.seedFinished) 0 else (tc?.seedTimeMinutes ?: config.seedTimeMinutes)
+        appendLine("enable-dht=$dhtEnabled")
         appendLine("enable-dht6=false")
-        appendLine("enable-peer-exchange=true")
-        appendLine("bt-enable-lpd=${config.allowLocalPeerDiscovery}")
+        appendLine("enable-peer-exchange=$pexEnabled")
+        appendLine("bt-enable-lpd=$lpdEnabled")
+        if (tc != null) {
+            appendLine("listen-port=${tc.listenPortSpec()}")
+            appendLine("bt-require-crypto=${tc.requiresCrypto()}")
+            appendLine("bt-min-crypto-level=${tc.minCryptoLevel()}")
+            appendLine("bt-max-peers=${tc.maxPeers.coerceIn(0, 5000)}")
+            val agent = tc.sanitizedPeerAgent()
+            if (agent.isNotEmpty()) {
+                appendLine("peer-agent=$agent")
+            }
+            if (tc.defaultTrackers.isNotEmpty()) {
+                appendLine("bt-tracker=${tc.defaultTrackers.joinToString(",")}")
+            }
+        }
         appendLine("bt-save-metadata=true")
         appendLine("bt-load-saved-metadata=true")
         appendLine("follow-torrent=true")
         appendLine("follow-metalink=true")
-        appendLine("seed-ratio=${"%.2f".format(java.util.Locale.US, config.seedRatio.coerceAtLeast(0.0))}")
-        appendLine("seed-time=${config.seedTimeMinutes.coerceAtLeast(0)}")
+        appendLine("seed-ratio=${"%.2f".format(java.util.Locale.US, effectiveSeedRatio.coerceAtLeast(0.0))}")
+        appendLine("seed-time=${effectiveSeedTime.coerceAtLeast(0)}")
         appendLine("save-session=${config.sessionFile.absolutePath}")
         appendLine("save-session-interval=30")
         if (config.sessionFile.exists() && config.sessionFile.length() > 0) {

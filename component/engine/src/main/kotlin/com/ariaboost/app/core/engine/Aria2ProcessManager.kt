@@ -105,6 +105,7 @@ class Aria2ProcessManager(
         seedRatio: Double = 1.0,
         seedTimeMinutes: Int = 60,
         allowLocalPeerDiscovery: Boolean = false,
+        torrentConfig: TorrentEngineConfig? = null,
     ): Aria2RpcClient = startMutex.withLock {
         val existingClient = rpcClient
         if (existingClient != null && process?.isAlive == true && _state.value is EngineState.Running) {
@@ -146,6 +147,7 @@ class Aria2ProcessManager(
             seedRatio = seedRatio,
             seedTimeMinutes = seedTimeMinutes,
             allowLocalPeerDiscovery = allowLocalPeerDiscovery,
+            torrentConfig = torrentConfig,
         )
         Aria2ConfigGenerator.writePrivateConfig(configFile, config)
 

@@ -113,4 +113,47 @@ class EngineModelsTest {
         assertTrue(limitedAndNoRetry.contains("max-overall-upload-limit=128000"))
         assertTrue(limitedAndNoRetry.contains("max-tries=1"))
     }
+
+    @Test
+    fun configAppliesTorrentPrivacyEncryptionAndTrackers() {
+        val cfg = Aria2ConfigGenerator.buildConfigText(
+            EngineLaunchConfig(
+                rpcPort = 16800,
+                rpcSecret = "secret",
+                appPid = 1,
+                sessionFile = File("/tmp/nonexistent-session"),
+                logFile = File("/tmp/aria2.log"),
+                defaultDownloadDir = File("/tmp/downloads"),
+                caBundleFile = null,
+                torrentConfig = TorrentEngineConfig(
+                    clientName = "AriaBoost/1.0\nInjected",
+                    randomPort = false,
+                    listenPort = 51413,
+                    dhtEnabled = false,
+                    lsdEnabled = true,
+                    pexEnabled = false,
+                    encryptIncomingCode = TorrentEngineConfig.ENCRYPT_REQUIRE,
+                    encryptOutgoingCode = TorrentEngineConfig.ENCRYPT_PREFER,
+                    encryptLevelCode = TorrentEngineConfig.LEVEL_FULL_STREAM_ONLY,
+                    maxPeers = 120,
+                    seedFinished = false,
+                    seedRatio = 2.0,
+                    seedTimeMinutes = 90,
+                    defaultTrackers = listOf("udp://tracker.example:6969/announce", "https://t2.example/announce"),
+                    diskCacheBytes = 4 * 1024 * 1024,
+                ),
+            ),
+        )
+        assertTrue(cfg.contains("listen-port=51413"))
+        assertTrue(cfg.contains("enable-dht=false"))
+        assertTrue(cfg.contains("bt-enable-lpd=true"))
+        assertTrue(cfg.contains("enable-peer-exchange=false"))
+        assertTrue(cfg.contains("bt-require-crypto=true"))
+        assertTrue(cfg.contains("bt-min-crypto-level=arc4"))
+        assertTrue(cfg.contains("bt-max-peers=120"))
+        assertTrue(cfg.contains("peer-agent=AriaBoost/1.0 Injected"))
+        assertTrue(cfg.contains("bt-tracker=udp://tracker.example:6969/announce,https://t2.example/announce"))
+        assertTrue(cfg.contains("seed-time=0"))
+        assertTrue(cfg.contains("disk-cache=4M"))
+    }
 }
