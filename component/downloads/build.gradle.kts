@@ -6,7 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "app.ariaboost.component.downloads"
+    namespace = "com.ariaboost.app.component.downloads"
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
