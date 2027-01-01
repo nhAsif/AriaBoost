@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -254,7 +253,6 @@ fun DownloadsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .statusBarsPadding()
                         .padding(horizontal = AriaBoostSpacing.Lg, vertical = AriaBoostSpacing.Md),
                     verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Md),
                 ) {
@@ -888,6 +886,8 @@ fun DownloadsScreen(
         ModalWideNavigationRail(
             state = railState,
             hideOnCollapse = true,
+            expandedHeaderTopPadding = 0.dp,
+            contentPadding = PaddingValues(0.dp),
             colors = androidx.compose.material3.WideNavigationRailDefaults.colors(
                 modalContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
