@@ -25,6 +25,13 @@ class SettingsDataStore(private val context: Context) {
         val GLOBAL_DL_LIMIT_KBPS = intPreferencesKey("global_dl_limit_kbps")
         val GLOBAL_UL_LIMIT_KBPS = intPreferencesKey("global_ul_limit_kbps")
         val SPEED_LIMIT_ENABLED = booleanPreferencesKey("speed_limit_enabled")
+        val SPEED_LIMITER_CASCADE = booleanPreferencesKey("idm_pref_speed_limiter_cascade")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("ksowiu")
+        val USE_COMPANION_OPEN_SHEET = booleanPreferencesKey("idm_pref_companion_sheet")
+        val DISABLE_SUBTITLE_CAPTURE = booleanPreferencesKey("idm_pref_disable_subtitle_capture")
+        val DOWNLOAD_SUBTITLES_VIDEOS_FOLDER = booleanPreferencesKey("idm_pref_download_subtitles_videos_folder")
+        val HIDE_VPN_MESSAGE = booleanPreferencesKey("idm_pref_hide_vpn_message")
+        val OPEN_BROWSER_HOME_BACK_LONG_PRESS = booleanPreferencesKey("hsbblpa")
         val SEED_RATIO = doublePreferencesKey("seed_ratio")
         val SEED_TIME_MINUTES = intPreferencesKey("seed_time_minutes")
         val DEFAULT_SAF_TREE_URI = stringPreferencesKey("default_saf_tree_uri")
@@ -253,6 +260,13 @@ class SettingsDataStore(private val context: Context) {
         globalDownloadLimitKbps = (prefs[Keys.GLOBAL_DL_LIMIT_KBPS] ?: 0).coerceAtLeast(0),
         globalUploadLimitKbps = (prefs[Keys.GLOBAL_UL_LIMIT_KBPS] ?: 0).coerceAtLeast(0),
         speedLimitEnabled = prefs[Keys.SPEED_LIMIT_ENABLED] ?: false,
+        speedLimiterCascade = prefs[Keys.SPEED_LIMITER_CASCADE] ?: false,
+        keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
+        useCompanionOpenSheet = prefs[Keys.USE_COMPANION_OPEN_SHEET] ?: true,
+        disableSubtitleCapture = prefs[Keys.DISABLE_SUBTITLE_CAPTURE] ?: false,
+        downloadSubtitlesInVideosFolder = prefs[Keys.DOWNLOAD_SUBTITLES_VIDEOS_FOLDER] ?: true,
+        hideVpnMessage = prefs[Keys.HIDE_VPN_MESSAGE] ?: false,
+        openBrowserOnHomeBackLongPress = prefs[Keys.OPEN_BROWSER_HOME_BACK_LONG_PRESS] ?: false,
         seedRatio = (prefs[Keys.SEED_RATIO] ?: 1.0).coerceAtLeast(0.0),
         seedTimeMinutes = (prefs[Keys.SEED_TIME_MINUTES] ?: 60).coerceAtLeast(0),
         defaultSafTreeUri = prefs[Keys.DEFAULT_SAF_TREE_URI]?.takeIf { it.isNotBlank() },
@@ -291,7 +305,7 @@ class SettingsDataStore(private val context: Context) {
         progressTextTemplate = prefs[Keys.PROGRESS_TEXT_TEMPLATE] ?: "{percent}  {size}  {speed}  {eta}",
         progressBarHeightDp = (prefs[Keys.PROGRESS_BAR_HEIGHT_DP] ?: 8).coerceIn(4, 24),
         speedUnitBitsPerSecond = prefs[Keys.SPEED_UNIT_BITS_PER_SECOND] ?: false,
-        showActiveTimeInEta = prefs[Keys.SHOW_ACTIVE_TIME_IN_ETA] ?: false,
+        showActiveTimeInEta = prefs[Keys.SHOW_ACTIVE_TIME_IN_ETA] ?: true,
         showFullFilenameInBar = prefs[Keys.SHOW_FULL_FILENAME_IN_BAR] ?: false,
         bottomDockedProgressBar = prefs[Keys.BOTTOM_DOCKED_PROGRESS_BAR] ?: false,
         showBrowserFab = prefs[Keys.SHOW_BROWSER_FAB] ?: false,
@@ -455,7 +469,7 @@ class SettingsDataStore(private val context: Context) {
         browserTargetUrlMaxChars = (prefs[Keys.BROWSER_TARGET_URL_MAX_CHARS] ?: 128).coerceIn(32, 1024),
         browserIncognitoDefault = prefs[Keys.BROWSER_INCOGNITO_DEFAULT] ?: false,
         browserDisableSwipeOpenDrawer = prefs[Keys.BROWSER_DISABLE_SWIPE_DRAWER] ?: false,
-        browserShowTabClosedUndo = prefs[Keys.BROWSER_SHOW_TAB_CLOSED_UNDO] ?: true,
+        browserShowTabClosedUndo = prefs[Keys.BROWSER_SHOW_TAB_CLOSED_UNDO] ?: false,
         browserTabClosedSnackbarDurationMs = (prefs[Keys.BROWSER_TAB_CLOSED_SNACKBAR_MS] ?: 4000).coerceIn(1000, 15000),
         browserCloseTabAfterDownloadCapture = prefs[Keys.BROWSER_CLOSE_TAB_AFTER_DL] ?: false,
         browserAllowCookies = prefs[Keys.BROWSER_ALLOW_COOKIES] ?: true,
@@ -492,6 +506,13 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.GLOBAL_DL_LIMIT_KBPS] = next.globalDownloadLimitKbps.coerceAtLeast(0)
             prefs[Keys.GLOBAL_UL_LIMIT_KBPS] = next.globalUploadLimitKbps.coerceAtLeast(0)
             prefs[Keys.SPEED_LIMIT_ENABLED] = next.speedLimitEnabled
+            prefs[Keys.SPEED_LIMITER_CASCADE] = next.speedLimiterCascade
+            prefs[Keys.KEEP_SCREEN_ON] = next.keepScreenOn
+            prefs[Keys.USE_COMPANION_OPEN_SHEET] = next.useCompanionOpenSheet
+            prefs[Keys.DISABLE_SUBTITLE_CAPTURE] = next.disableSubtitleCapture
+            prefs[Keys.DOWNLOAD_SUBTITLES_VIDEOS_FOLDER] = next.downloadSubtitlesInVideosFolder
+            prefs[Keys.HIDE_VPN_MESSAGE] = next.hideVpnMessage
+            prefs[Keys.OPEN_BROWSER_HOME_BACK_LONG_PRESS] = next.openBrowserOnHomeBackLongPress
             prefs[Keys.SEED_RATIO] = next.seedRatio.coerceAtLeast(0.0)
             prefs[Keys.SEED_TIME_MINUTES] = next.seedTimeMinutes.coerceAtLeast(0)
             if (next.defaultSafTreeUri.isNullOrBlank()) {

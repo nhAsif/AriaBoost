@@ -37,5 +37,12 @@ object SettingsRegistry {
         SettingsRegistryEntry("torrent_encryption", "Torrent encryption", "Incoming/outgoing peer encryption mode and level", "BitTorrent", listOf("crypto", "arc4", "handshake")),
         SettingsRegistryEntry("torrent_ip_filter", "IP filter", "Import .dat or .p2p blocklist file for BitTorrent", "BitTorrent", listOf("blocklist", "dat", "p2p")),
         SettingsRegistryEntry("torrent_peer_info", "Show peer info", "Toggle live peer list tab for stability", "BitTorrent", listOf("peers", "low-end")),
+        SettingsRegistryEntry("speed_limiter_cascade", "Apply speed limit to all", "Cascade global speed limit to new and existing downloads", "Engine", listOf("throttle", "limit", "cascade")),
+        SettingsRegistryEntry("keep_screen_on", "Keep screen on", "Always keep screen on while app is open", "Power", listOf("awake", "screen", "display")),
+        SettingsRegistryEntry("companion_open_sheet", "Use AriaBoost open sheet", "Use custom open-with sheet for files and links", "General", listOf("open", "sheet", "links")),
+        SettingsRegistryEntry("disable_subtitle_capture", "Disable subtitle capture", "Stop automatic subtitle capture in browser", "Media", listOf("subtitles", "srt", "vtt")),
+        SettingsRegistryEntry("download_subtitles_videos_folder", "Download subtitles in video folder", "Save subtitles alongside videos", "Storage", listOf("subtitles", "folder", "video")),
+        SettingsRegistryEntry("hide_vpn_message", "Hide VPN offer", "Hide VPN offer message when disconnected", "General", listOf("vpn", "banner", "message")),
+        SettingsRegistryEntry("open_browser_home_back_lp", "Open browser on home back long-press", "Long-press back on home screen to open browser", "Browser", listOf("back", "shortcut", "browser")),
     )
 }

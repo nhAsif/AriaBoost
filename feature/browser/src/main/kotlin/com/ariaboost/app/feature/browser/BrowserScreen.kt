@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -61,12 +64,15 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -74,6 +80,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.ariaboost.app.common.ui.R as UiR
 import com.ariaboost.app.component.browser.BrowserShortcut
 import com.ariaboost.app.component.settings.BrowserDarkMode
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 @Composable
@@ -92,6 +99,8 @@ fun BrowserScreen(
     val settings by viewModel.settings.collectAsState()
     val isSystemDark = isSystemInDarkTheme()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
     val snackbarHostState = remember { SnackbarHostState() }
@@ -111,11 +120,32 @@ fun BrowserScreen(
     }
 
     LaunchedEffect(state.isTabDrawerOpen) {
-        if (state.isTabDrawerOpen) drawerState.open() else drawerState.close()
+        if (state.isTabDrawerOpen) {
+            if (drawerState.targetValue != DrawerValue.Open) {
+                drawerState.open()
+            }
+        } else {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            if (drawerState.targetValue != DrawerValue.Closed) {
+                drawerState.close()
+            }
+        }
     }
-    LaunchedEffect(drawerState.isOpen) {
-        if (drawerState.isOpen != state.isTabDrawerOpen) {
-            viewModel.setTabDrawerOpen(drawerState.isOpen)
+    LaunchedEffect(drawerState) {
+        snapshotFlow { drawerState.currentValue }
+            .distinctUntilChanged()
+            .collect { value ->
+                val isOpen = value == DrawerValue.Open
+                if (isOpen != state.isTabDrawerOpen) {
+                    viewModel.setTabDrawerOpen(isOpen)
+                }
+            }
+    }
+    LaunchedEffect(state.isAddressBarFocused) {
+        if (!state.isAddressBarFocused && !state.isTabDrawerOpen) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
         }
     }
 
@@ -230,7 +260,9 @@ fun BrowserScreen(
     CompositionLocalProvider(LocalLayoutDirection provides drawerDirection) {
         ModalNavigationDrawer(
             drawerState = drawerState,
-            gesturesEnabled = !settings.browserDisableSwipeOpenDrawer,
+            // Only let the drawer intercept gestures while open so it cannot steal
+            // horizontal/diagonal scrolls from the WebView; a narrow edge strip opens it.
+            gesturesEnabled = !settings.browserDisableSwipeOpenDrawer && drawerState.isOpen,
             drawerContent = {
                 CompositionLocalProvider(LocalLayoutDirection provides outerDirection) {
                     TabDrawerContent(
@@ -459,6 +491,38 @@ fun BrowserScreen(
                                                     detectVerticalDragGestures { _, _ ->
                                                         viewModel.setFullscreenChromeHidden(false)
                                                     }
+                                                },
+                                        )
+                                    }
+
+                                    // Narrow edge swipe strip to open tab drawer without stealing mid-page WebView scrolls
+                                    if (!settings.browserDisableSwipeOpenDrawer && !drawerState.isOpen && !state.isTabDrawerOpen) {
+                                        val edgeAlign = if (settings.browserSwapDrawers) Alignment.CenterEnd else Alignment.CenterStart
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .width(16.dp)
+                                                .align(edgeAlign)
+                                                .pointerInput(settings.browserSwapDrawers) {
+                                                    var dragAccum = 0f
+                                                    detectHorizontalDragGestures(
+                                                        onDragStart = { dragAccum = 0f },
+                                                        onDragEnd = { dragAccum = 0f },
+                                                        onDragCancel = { dragAccum = 0f },
+                                                        onHorizontalDrag = { _, dragAmount ->
+                                                            dragAccum += dragAmount
+                                                            val threshold = 48f
+                                                            val shouldOpen = if (settings.browserSwapDrawers) {
+                                                                dragAccum < -threshold
+                                                            } else {
+                                                                dragAccum > threshold
+                                                            }
+                                                            if (shouldOpen) {
+                                                                dragAccum = 0f
+                                                                viewModel.setTabDrawerOpen(true)
+                                                            }
+                                                        },
+                                                    )
                                                 },
                                         )
                                     }
