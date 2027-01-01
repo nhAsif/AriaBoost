@@ -71,6 +71,8 @@ dependencies {
     implementation(project(":component:scheduler"))
     implementation(project(":component:extractors"))
     implementation(project(":component:browser"))
+    implementation(project(":component:adblock"))
+    implementation(project(":component:userscript"))
     implementation(project(":integration:download-engine"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
