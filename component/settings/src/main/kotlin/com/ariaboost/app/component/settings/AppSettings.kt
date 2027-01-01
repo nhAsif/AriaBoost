@@ -400,26 +400,27 @@ data class AppSettings(
     val browserLauncherNormalEnabled: Boolean = false,
     val browserLauncherIncognitoEnabled: Boolean = false,
     val browserUrlHandlerEnabled: Boolean = false,
-    // Phase 7: Start Page, Search, Bookmarks (preference_bookmarks.xml), News & Archive
-    val browserBookmarkShowFoldersFirst: Boolean = false,
-    val browserExcludeBookmarkSuggestions: Boolean = false,
-    val browserAllowBookmarkletSuggestions: Boolean = true,
-    val browserBookmarkItemWidthDp: Int = 180,
-    val browserSearchEngineNormal: String = "google",
-    val browserSearchEngineIncognito: String = "duckduckgo",
-    val browserCustomSearchTemplate: String = "",
-    val browserSuggestionProviderNormal: String = "google",
-    val browserSuggestionProviderIncognito: String = "none",
-    val browserReverseImageNormal: String = "google_lens",
-    val browserReverseImageIncognito: String = "yandex_images",
-    val browserNewsFeedEnabled: Boolean = false,
-    val browserNewsProvider: String = "google",
-    val browserNewsLanguage: String = "en",
-    val browserNewsCountry: String = "US",
-    val browserNewsCacheMinutes: Int = 15,
-    val browserArchiveUseTitleFilename: Boolean = true,
-    val browserHistoryResultLimit: Int = 200,
+    // Grouped to keep AppSettings.<init>$default safely below DEX's 255-arg invoke-direct/range limit
+    val phase7: BrowserPhase7Settings = BrowserPhase7Settings(),
 ) {
+    val browserBookmarkShowFoldersFirst: Boolean get() = phase7.bookmarkShowFoldersFirst
+    val browserExcludeBookmarkSuggestions: Boolean get() = phase7.excludeBookmarkSuggestions
+    val browserAllowBookmarkletSuggestions: Boolean get() = phase7.allowBookmarkletSuggestions
+    val browserBookmarkItemWidthDp: Int get() = phase7.bookmarkItemWidthDp
+    val browserSearchEngineNormal: String get() = phase7.searchEngineNormal
+    val browserSearchEngineIncognito: String get() = phase7.searchEngineIncognito
+    val browserCustomSearchTemplate: String get() = phase7.customSearchTemplate
+    val browserSuggestionProviderNormal: String get() = phase7.suggestionProviderNormal
+    val browserSuggestionProviderIncognito: String get() = phase7.suggestionProviderIncognito
+    val browserReverseImageNormal: String get() = phase7.reverseImageNormal
+    val browserReverseImageIncognito: String get() = phase7.reverseImageIncognito
+    val browserNewsFeedEnabled: Boolean get() = phase7.newsFeedEnabled
+    val browserNewsProvider: String get() = phase7.newsProvider
+    val browserNewsLanguage: String get() = phase7.newsLanguage
+    val browserNewsCountry: String get() = phase7.newsCountry
+    val browserNewsCacheMinutes: Int get() = phase7.newsCacheMinutes
+    val browserArchiveUseTitleFilename: Boolean get() = phase7.archiveUseTitleFilename
+    val browserHistoryResultLimit: Int get() = phase7.historyResultLimit
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()
         else -> defaultUserAgentPreset.userAgent
@@ -451,3 +452,24 @@ data class AppSettings(
         .toSet()
         .ifEmpty { setOf("PERCENT", "SPEED") }
 }
+
+data class BrowserPhase7Settings(
+    val bookmarkShowFoldersFirst: Boolean = false,
+    val excludeBookmarkSuggestions: Boolean = false,
+    val allowBookmarkletSuggestions: Boolean = true,
+    val bookmarkItemWidthDp: Int = 180,
+    val searchEngineNormal: String = "google",
+    val searchEngineIncognito: String = "duckduckgo",
+    val customSearchTemplate: String = "",
+    val suggestionProviderNormal: String = "google",
+    val suggestionProviderIncognito: String = "none",
+    val reverseImageNormal: String = "google_lens",
+    val reverseImageIncognito: String = "yandex_images",
+    val newsFeedEnabled: Boolean = false,
+    val newsProvider: String = "google",
+    val newsLanguage: String = "en",
+    val newsCountry: String = "US",
+    val newsCacheMinutes: Int = 15,
+    val archiveUseTitleFilename: Boolean = true,
+    val historyResultLimit: Int = 200,
+)
