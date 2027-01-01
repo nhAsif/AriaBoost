@@ -49,5 +49,13 @@ object SettingsRegistry {
         SettingsRegistryEntry("allow_bookmarklet_search_sug", "Allow bookmarklets in suggestions", "Include javascript: bookmarklets in search suggestions", "Bookmarks", listOf("bookmarklets", "javascript", "suggestions")),
         SettingsRegistryEntry("browser_search_engines", "Search engines (Normal / Incognito)", "Configure separate search, suggestion, and reverse image engines", "Browser", listOf("search", "google", "duckduckgo", "lens", "incognito")),
         SettingsRegistryEntry("browser_news_feed", "Start page news feed", "Enable optional Google or Bing News RSS feed with caching", "Browser", listOf("news", "rss", "start page")),
+        SettingsRegistryEntry("qs_tiles", "Quick Settings tiles", "Configure AriaBoost Tile 1–4 actions", "System", listOf("tile", "quick settings", "shade")),
+        SettingsRegistryEntry("sdk_access", "External Downloader SDK", "Manage third-party app access, signatures, and permissions", "Security", listOf("sdk", "api", "third party", "signature", "ipc")),
+        SettingsRegistryEntry("diagnostics", "Download diagnostics", "Privacy-safe ring-buffer log excluding URLs and filenames", "Diagnostics", listOf("log", "debug", "redact")),
+        SettingsRegistryEntry("logcat_capture", "Capture app logcat", "Save app-scoped logcat snapshot for sharing", "Diagnostics", listOf("logcat", "crash", "logs")),
+        SettingsRegistryEntry("feedback", "Submit feedback / report issue", "Share categorized bug report with optional device info", "Help", listOf("bug", "issue", "support", "overlay_player_bug_report")),
+        SettingsRegistryEntry("one_time_messages", "One-time messages", "View and reset dismissed tips", "Help", listOf("tips", "reset", "hints")),
+        SettingsRegistryEntry("battery_optimization", "Battery optimization & OEM guide", "Prevent Android or OEM auto-sleep from killing downloads", "Help", listOf("samsung", "xiaomi", "background", "sleep")),
+        SettingsRegistryEntry("changelog", "Help, FAQs & changelog", "Browse FAQs, clear cache, and view release notes", "Help", listOf("faq", "changelog", "cache", "version")),
     )
 }

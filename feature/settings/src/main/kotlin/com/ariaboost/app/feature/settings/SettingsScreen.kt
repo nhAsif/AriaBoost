@@ -47,8 +47,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
+import com.ariaboost.app.component.sdk.SdkAppRecord
+import com.ariaboost.app.component.sdk.SdkPermission
 import com.ariaboost.app.component.settings.AppSettings
 import com.ariaboost.app.component.settings.ThemeMode
+import com.ariaboost.app.component.system.DiagnosticsLogger
+import com.ariaboost.app.component.system.LogcatCaptureHelper
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.R as DesignR
 import com.ariaboost.app.component.engine.EngineState
@@ -63,6 +69,9 @@ private enum class SettingsSubPage {
     OVERLAY,
     AUTOMATION,
     TORRENT,
+    SDK_ACCESS,
+    ONE_TIME_MESSAGES,
+    HELP_CHANGELOG,
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -79,12 +88,22 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit,
     onOpenScheduler: (() -> Unit)? = null,
     viewModel: SettingsViewModel? = null,
+    sdkApps: List<SdkAppRecord> = emptyList(),
+    onSdkToggleAppEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    onSdkTogglePermission: (String, SdkPermission, Boolean) -> Unit = { _, _, _ -> },
+    onSdkRemoveApp: (String) -> Unit = {},
+    onSdkReauthorizeApp: (String) -> Unit = {},
+    onOpenTileSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var editingIntSetting by remember { mutableStateOf<IntSettingDialog?>(null) }
     var subPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
     var showFolderPicker by remember { mutableStateOf(false) }
+    var showSearchSheet by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
 
     if (viewModel != null) {
         val domainLimits by viewModel.domainPartLimits.collectAsState()
@@ -173,6 +192,52 @@ fun SettingsScreen(
                 )
                 return
             }
+            SettingsSubPage.SDK_ACCESS -> {
+                SdkAccessManagerScreen(
+                    masterEnabled = settings.phase12.sdkAllowOtherApps,
+                    apps = sdkApps,
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onToggleMaster = { enabled ->
+                        onUpdateSettings { it.copy(phase12 = it.phase12.copy(sdkAllowOtherApps = enabled)) }
+                    },
+                    onToggleAppEnabled = onSdkToggleAppEnabled,
+                    onTogglePermission = onSdkTogglePermission,
+                    onRemoveApp = onSdkRemoveApp,
+                    onReauthorizeSignature = onSdkReauthorizeApp,
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.ONE_TIME_MESSAGES -> {
+                OneTimeMessagesScreen(
+                    dismissedIds = settings.phase12.dismissedOneTimeMessages(),
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onResetOne = { id ->
+                        onUpdateSettings { s ->
+                            val next = s.phase12.dismissedOneTimeMessages() - id
+                            s.copy(phase12 = s.phase12.copy(dismissedOneTimeMessagesCsv = next.joinToString(",")))
+                        }
+                    },
+                    onResetAll = {
+                        onUpdateSettings { s ->
+                            s.copy(phase12 = s.phase12.copy(dismissedOneTimeMessagesCsv = ""))
+                        }
+                    },
+                    modifier = modifier,
+                )
+                return
+            }
+            SettingsSubPage.HELP_CHANGELOG -> {
+                HelpChangelogScreen(
+                    onBack = { subPage = SettingsSubPage.MAIN },
+                    onClearCache = {
+                        runCatching { context.cacheDir.deleteRecursively() }
+                        android.widget.Toast.makeText(context, "Cache cleared", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = modifier,
+                )
+                return
+            }
             SettingsSubPage.MAIN -> Unit
         }
     }
@@ -186,6 +251,11 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { showSearchSheet = true }) {
+                        Text("Search")
                     }
                 },
             )
@@ -418,7 +488,114 @@ fun SettingsScreen(
                 onClick = onOpenLicenses,
                 supportingContent = { Text("aria2 GPLv2 with OpenSSL linking exception") },
             ) { Text("Open source licenses") }
+
+            SectionHeader("System, SDK & Diagnostics")
+            if (onOpenTileSettings != null) {
+                ListItem(
+                    onClick = onOpenTileSettings,
+                    supportingContent = { Text("Assign actions to AriaBoost Quick Settings Tile 1–4") },
+                ) { Text("Quick Settings tiles") }
+            }
+            ListItem(
+                onClick = { subPage = SettingsSubPage.SDK_ACCESS },
+                supportingContent = {
+                    Text(
+                        if (settings.phase12.sdkAllowOtherApps) {
+                            "Enabled · ${sdkApps.count { it.enabled }} app(s) allowed"
+                        } else {
+                            "Disabled · third-party apps blocked"
+                        },
+                    )
+                },
+            ) { Text("External Downloader SDK") }
+            ListItem(
+                onClick = {
+                    val next = !settings.phase12.diagnosticsEnabled
+                    DiagnosticsLogger.enabled = next
+                    onUpdateSettings { it.copy(phase12 = it.phase12.copy(diagnosticsEnabled = next)) }
+                },
+                supportingContent = { Text("Off by default. Excludes URLs, paths, and filenames.") },
+                trailingContent = {
+                    Switch(
+                        checked = settings.phase12.diagnosticsEnabled,
+                        onCheckedChange = { checked ->
+                            DiagnosticsLogger.enabled = checked
+                            onUpdateSettings { it.copy(phase12 = it.phase12.copy(diagnosticsEnabled = checked)) }
+                        },
+                    )
+                },
+            ) { Text("Download diagnostics") }
+            ListItem(
+                onClick = {
+                    val text = DiagnosticsLogger.formatForShare()
+                    val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "AriaBoost Diagnostics")
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching { context.startActivity(android.content.Intent.createChooser(share, "Share diagnostics")) }
+                },
+                supportingContent = { Text("Share redacted diagnostic ring-buffer events") },
+            ) { Text("Share diagnostics log") }
+            ListItem(
+                onClick = {
+                    scope.launch {
+                        val logFile = LogcatCaptureHelper.captureToFile(context)
+                        val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "AriaBoost Logcat")
+                            putExtra(android.content.Intent.EXTRA_TEXT, logFile.readText().take(32_000))
+                        }
+                        runCatching { context.startActivity(android.content.Intent.createChooser(share, "Share logcat")) }
+                    }
+                },
+                supportingContent = { Text("Capture app-scoped logcat snapshot and share") },
+            ) { Text("Capture app logcat") }
+            ListItem(
+                onClick = { subPage = SettingsSubPage.ONE_TIME_MESSAGES },
+                supportingContent = { Text("View and re-enable dismissed tips") },
+            ) { Text("One-time messages") }
+            ListItem(
+                onClick = { showFeedbackDialog = true },
+                supportingContent = { Text("Report a bug or suggest a feature") },
+            ) { Text("Submit feedback / report issue") }
+            ListItem(
+                onClick = { subPage = SettingsSubPage.HELP_CHANGELOG },
+                supportingContent = { Text("Battery guide, cache cleanup, FAQs, and changelog") },
+            ) { Text("Help, FAQs & changelog") }
         }
+    }
+
+    if (showSearchSheet) {
+        SettingsSearchSheet(
+            onSelect = { entry ->
+                when (entry.key) {
+                    "domain_part_limits" -> subPage = SettingsSubPage.DOMAIN_PART_LIMITS
+                    "website_limits" -> subPage = SettingsSubPage.WEBSITE_LIMITS
+                    "saved_credentials" -> subPage = SettingsSubPage.SAVED_CREDENTIALS
+                    "notifications" -> subPage = SettingsSubPage.NOTIFICATIONS
+                    "overlay" -> subPage = SettingsSubPage.OVERLAY
+                    "scheduler" -> onOpenScheduler?.invoke()
+                    "automation" -> subPage = SettingsSubPage.AUTOMATION
+                    "torrent_settings", "torrent_disable", "torrent_trackers",
+                    "torrent_encryption", "torrent_ip_filter", "torrent_peer_info",
+                    -> subPage = SettingsSubPage.TORRENT
+                    "qs_tiles" -> onOpenTileSettings?.invoke()
+                    "sdk_access" -> subPage = SettingsSubPage.SDK_ACCESS
+                    "one_time_messages" -> subPage = SettingsSubPage.ONE_TIME_MESSAGES
+                    "feedback" -> showFeedbackDialog = true
+                    "battery_optimization", "changelog" -> subPage = SettingsSubPage.HELP_CHANGELOG
+                }
+            },
+            onDismiss = { showSearchSheet = false },
+        )
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackDialog(
+            onDismiss = { showFeedbackDialog = false },
+            onAttachDiagnostics = { DiagnosticsLogger.formatForShare() },
+        )
     }
 
     editingIntSetting?.let { dlg ->
