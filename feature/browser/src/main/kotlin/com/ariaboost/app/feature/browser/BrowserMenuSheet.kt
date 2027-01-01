@@ -67,6 +67,19 @@ fun BrowserMenuSheet(
     onSavePageOffline: () -> Unit = {},
     onOpenReaderMode: () -> Unit = {},
     onAddCurrentToShortcuts: () -> Unit = {},
+    isSiteAddonsPaused: Boolean = false,
+    onTogglePauseSiteAddons: () -> Unit = {},
+    onOpenAdblockSources: () -> Unit = {},
+    onOpenHostsSources: () -> Unit = {},
+    onOpenManualFilters: () -> Unit = {},
+    onOpenWhitelist: () -> Unit = {},
+    onOpenHideElementFilters: () -> Unit = {},
+    onLaunchElementPicker: () -> Unit = {},
+    onOpenPageResources: () -> Unit = {},
+    onFixCloudflareIssue: () -> Unit = {},
+    onOpenUserscripts: () -> Unit = {},
+    userScriptMenuCommands: List<com.ariaboost.app.component.userscript.UserScriptMenuCommand> = emptyList(),
+    onRunUserScriptCommand: (String) -> Unit = {},
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * (settings.browserMenuHeightPercent.coerceIn(30, 95) / 100f)).dp
     val active = state.activeTab
@@ -160,6 +173,36 @@ fun BrowserMenuSheet(
             if (state.webWorkers.isNotEmpty()) {
                 MenuActionRow("Web Workers warning (${state.webWorkers.sumOf { it.workerCount }})") {
                     onDismiss(); onOpenWebWorkers()
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+            MenuToggleRow(
+                label = "Pause site add-ons (this domain)",
+                checked = isSiteAddonsPaused,
+                onToggle = { onDismiss(); onTogglePauseSiteAddons() },
+            )
+            MenuActionRow("Adblock sources & lists") { onDismiss(); onOpenAdblockSources() }
+            MenuActionRow("Hosts sources") { onDismiss(); onOpenHostsSources() }
+            MenuActionRow("Manual filters") { onDismiss(); onOpenManualFilters() }
+            MenuActionRow("Website & hosts whitelist") { onDismiss(); onOpenWhitelist() }
+            MenuActionRow("Hide element filters") { onDismiss(); onOpenHideElementFilters() }
+            MenuActionRow("Element picker") { onDismiss(); onLaunchElementPicker() }
+            MenuActionRow("Page resources inspector") { onDismiss(); onOpenPageResources() }
+            MenuActionRow("Fix Cloudflare issue") { onDismiss(); onFixCloudflareIssue() }
+            MenuActionRow("Userscripts") { onDismiss(); onOpenUserscripts() }
+            if (userScriptMenuCommands.isNotEmpty()) {
+                userScriptMenuCommands.groupBy { it.scriptName }.forEach { (scriptName, cmds) ->
+                    Text(
+                        scriptName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                    )
+                    cmds.forEach { cmd ->
+                        MenuActionRow("  ${cmd.title}") { onDismiss(); onRunUserScriptCommand(cmd.id) }
+                    }
                 }
             }
 

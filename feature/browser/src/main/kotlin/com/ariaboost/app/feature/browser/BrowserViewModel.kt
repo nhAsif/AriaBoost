@@ -4,11 +4,17 @@ import android.content.Context
 import android.webkit.WebView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ariaboost.app.component.adblock.AdblockRepository
+import com.ariaboost.app.component.adblock.FilterRebuildCoordinator
+import com.ariaboost.app.component.adblock.PageResourceRecorder
+import com.ariaboost.app.component.adblock.SiteAddonPauseManager
 import com.ariaboost.app.component.browser.BrowserDatabase
 import com.ariaboost.app.component.browser.BrowserJsInjector
 import com.ariaboost.app.component.browser.BrowserRequestInterceptor
 import com.ariaboost.app.component.browser.BrowserShortcut
 import com.ariaboost.app.component.browser.BrowserWebViewClient
+import com.ariaboost.app.component.userscript.UserScriptBridge
+import com.ariaboost.app.component.userscript.UserScriptRepository
 import com.ariaboost.app.component.browser.HistoryStackItem
 import com.ariaboost.app.component.browser.InMemoryTabPersistenceStore
 import com.ariaboost.app.component.browser.RoomTabPersistenceStore
@@ -44,6 +50,90 @@ class BrowserViewModel(
 ) : ViewModel() {
 
     private val database by lazy { BrowserDatabase.getInstance(context) }
+    val adblockRepository by lazy { AdblockRepository(context) }
+    val pageResourceRecorder = PageResourceRecorder()
+    val userScriptRepository by lazy { UserScriptRepository(context) }
+    val userScriptBridge by lazy {
+        UserScriptBridge(
+            context = context,
+            repository = userScriptRepository,
+            isIncognito = { isIncognito },
+            currentUrl = { _uiState.value.activeTab?.url.orEmpty() },
+            currentTabId = { _uiState.value.activeTabId.orEmpty().ifBlank { "default" } },
+            onOpenInTab = { url, bg -> openUrlInNewTab(url, select = !bg) },
+            onDownload = { url, _ ->
+                viewModelScope.launch {
+                    _events.emit(BrowserEvent.DownloadRequested(url, null, null, null, null, false))
+                }
+            },
+            onNotification = { title, text ->
+                viewModelScope.launch {
+                    _events.emit(BrowserEvent.Message("$title: $text"))
+                }
+            },
+        )
+    }
+
+    private val _pendingAbpSubscribe = MutableStateFlow<Pair<String, String>?>(null)
+    val pendingAbpSubscribe: StateFlow<Pair<String, String>?> = _pendingAbpSubscribe.asStateFlow()
+
+    private val _pendingUserScriptUrl = MutableStateFlow<String?>(null)
+    val pendingUserScriptUrl: StateFlow<String?> = _pendingUserScriptUrl.asStateFlow()
+
+    private val adblockInterceptor by lazy {
+        AdblockRequestInterceptor(
+            context = context,
+            adblockRepository = adblockRepository,
+            recorder = pageResourceRecorder,
+            userScriptRepository = userScriptRepository,
+            userScriptBridge = userScriptBridge,
+            onAbpSubscribeLink = { title, url -> _pendingAbpSubscribe.value = title to url },
+            onUserScriptInstallUrl = { url -> _pendingUserScriptUrl.value = url },
+        )
+    }
+
+    fun dismissPendingAbpSubscribe() {
+        _pendingAbpSubscribe.value = null
+    }
+
+    fun dismissPendingUserScriptUrl() {
+        _pendingUserScriptUrl.value = null
+    }
+
+    fun rebuildAdblockFilters(forceDownload: Boolean = false) {
+        viewModelScope.launch {
+            val ok = FilterRebuildCoordinator.rebuild(
+                repository = adblockRepository,
+                forceDownload = forceDownload,
+                saveRawFilterLines = true,
+            )
+            _events.emit(
+                BrowserEvent.Message(
+                    if (ok) "Adblock filter index updated." else "Filter rebuild already running or failed.",
+                ),
+            )
+        }
+    }
+
+    fun toggleSiteAddonsPaused(url: String) {
+        val paused = SiteAddonPauseManager.toggle(url)
+        viewModelScope.launch {
+            _events.emit(
+                BrowserEvent.Message(
+                    if (paused) "Paused site add-ons for this domain." else "Resumed site add-ons for this domain.",
+                ),
+            )
+        }
+    }
+
+    fun launchElementPicker(webView: WebView?) {
+        val wv = webView ?: return
+        val script = runCatching {
+            context.assets.open("js/element_picker.js").bufferedReader().use { it.readText() }
+        }.getOrNull() ?: return
+        wv.evaluateJavascript(script, null)
+    }
+
     private val tabManager = TabManager(
         store = if (isIncognito) InMemoryTabPersistenceStore() else RoomTabPersistenceStore(database.tabDao()),
         isIncognitoSession = isIncognito,
@@ -136,8 +226,9 @@ class BrowserViewModel(
                 isIncognito = isIncognito || (tab?.isIncognito == true),
                 isDesktopMode = tab?.isDesktopMode == true,
             )
+            wv.addJavascriptInterface(userScriptBridge, "AriaBoostUserScriptBridge")
             wv.webViewClient = BrowserWebViewClient(
-                interceptors = interceptors,
+                interceptors = listOf(adblockInterceptor) + interceptors,
                 jsInjector = jsInjector,
                 onPageStartedCallback = { url ->
                     tabManager.onPageStarted(tabId, url)

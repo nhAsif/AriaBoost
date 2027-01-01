@@ -119,6 +119,20 @@ import kotlinx.coroutines.withContext
 
 private enum class Phase7Overlay { NONE, BOOKMARKS, HISTORY, ARCHIVE, READER }
 
+private enum class Phase10Overlay {
+    NONE,
+    ADBLOCK_SOURCES,
+    HOSTS_SOURCES,
+    MANUAL_FILTERS,
+    BAD_FILTERS,
+    WHITELIST,
+    HIDE_ELEMENT_FILTERS,
+    PAGE_RESOURCES,
+    USERSCRIPTS,
+    USERSCRIPT_PERMISSIONS,
+    USERSCRIPT_LOGS,
+}
+
 @Composable
 fun BrowserScreen(
     viewModel: BrowserViewModel,
@@ -156,6 +170,12 @@ fun BrowserScreen(
     val savedPages by browserDb.savedPageDao().observeAll().collectAsState(initial = emptyList())
 
     var activeOverlay by remember { mutableStateOf(Phase7Overlay.NONE) }
+    var phase10Overlay by remember { mutableStateOf(Phase10Overlay.NONE) }
+    var selectedPermissionScript by remember { mutableStateOf<com.ariaboost.app.component.userscript.InstalledUserScript?>(null) }
+    val pendingAbpSub by viewModel.pendingAbpSubscribe.collectAsState()
+    val pendingUserScriptUrl by viewModel.pendingUserScriptUrl.collectAsState()
+    val pausedDomains by com.ariaboost.app.component.adblock.SiteAddonPauseManager.pausedDomains.collectAsState()
+    val userScriptMenuCmds by viewModel.userScriptRepository.menuCommands.collectAsState()
     var readerArticle by remember { mutableStateOf(ExtractedArticle("", emptyList(), emptyList())) }
     var readerHtmlSnapshot by remember { mutableStateOf("") }
     var suggestions by remember { mutableStateOf<List<SearchSuggestionItem>>(emptyList()) }
@@ -1025,6 +1045,41 @@ fun BrowserScreen(
                     }
                 }
             },
+            isSiteAddonsPaused = state.activeTab?.url?.let { url ->
+                com.ariaboost.app.component.adblock.SiteAddonPauseManager.isPaused(url) || pausedDomains.any { d ->
+                    com.ariaboost.app.component.adblock.AdblockDomainUtils.domainMatches(
+                        com.ariaboost.app.component.adblock.AdblockDomainUtils.normalizeDomain(url),
+                        d,
+                    )
+                }
+            } == true,
+            onTogglePauseSiteAddons = {
+                state.activeTab?.url?.let { viewModel.toggleSiteAddonsPaused(it) }
+            },
+            onOpenAdblockSources = { phase10Overlay = Phase10Overlay.ADBLOCK_SOURCES },
+            onOpenHostsSources = { phase10Overlay = Phase10Overlay.HOSTS_SOURCES },
+            onOpenManualFilters = { phase10Overlay = Phase10Overlay.MANUAL_FILTERS },
+            onOpenWhitelist = { phase10Overlay = Phase10Overlay.WHITELIST },
+            onOpenHideElementFilters = { phase10Overlay = Phase10Overlay.HIDE_ELEMENT_FILTERS },
+            onLaunchElementPicker = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                viewModel.launchElementPicker(viewModel.webViewPool.getIfLive(active.id))
+            },
+            onOpenPageResources = { phase10Overlay = Phase10Overlay.PAGE_RESOURCES },
+            onFixCloudflareIssue = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                com.ariaboost.app.component.adblock.SiteAddonPauseManager.setPaused(active.url, true)
+                viewModel.reloadTab(active.id)
+                viewModel.emitMessage("Paused add-ons and reloaded for Cloudflare compatibility")
+            },
+            onOpenUserscripts = { phase10Overlay = Phase10Overlay.USERSCRIPTS },
+            userScriptMenuCommands = userScriptMenuCmds,
+            onRunUserScriptCommand = { cmdId ->
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                val wv = viewModel.webViewPool.getIfLive(active.id) ?: return@BrowserMenuSheet
+                val quoted = org.json.JSONObject.quote(cmdId)
+                wv.evaluateJavascript("if(window.__abMenuHandlers && window.__abMenuHandlers[$quoted]){window.__abMenuHandlers[$quoted]();}", null)
+            },
         )
     }
 
@@ -1183,6 +1238,150 @@ fun BrowserScreen(
             )
         }
         Phase7Overlay.NONE -> Unit
+    }
+
+    when (phase10Overlay) {
+        Phase10Overlay.ADBLOCK_SOURCES -> AdblockSourcesScreen(
+            repository = viewModel.adblockRepository,
+            hostsMode = false,
+            onBack = { phase10Overlay = Phase10Overlay.NONE },
+            onRebuild = { force -> viewModel.rebuildAdblockFilters(force) },
+            onOpenManualFilters = { phase10Overlay = Phase10Overlay.MANUAL_FILTERS },
+            onOpenBadFilters = { phase10Overlay = Phase10Overlay.BAD_FILTERS },
+            onOpenWhitelist = { phase10Overlay = Phase10Overlay.WHITELIST },
+        )
+        Phase10Overlay.HOSTS_SOURCES -> AdblockSourcesScreen(
+            repository = viewModel.adblockRepository,
+            hostsMode = true,
+            onBack = { phase10Overlay = Phase10Overlay.NONE },
+            onRebuild = { force -> viewModel.rebuildAdblockFilters(force) },
+            onOpenManualFilters = { phase10Overlay = Phase10Overlay.MANUAL_FILTERS },
+            onOpenBadFilters = { phase10Overlay = Phase10Overlay.BAD_FILTERS },
+            onOpenWhitelist = { phase10Overlay = Phase10Overlay.WHITELIST },
+            onBlockCurrentSiteHosts = {
+                state.activeTab?.url?.let {
+                    viewModel.adblockRepository.blockWebsiteViaHosts(it)
+                    viewModel.emitMessage("Added hosts block rule for current site")
+                }
+            },
+        )
+        Phase10Overlay.MANUAL_FILTERS -> ManualFiltersScreen(
+            repository = viewModel.adblockRepository,
+            onBack = { phase10Overlay = Phase10Overlay.ADBLOCK_SOURCES },
+            onSaveAndRebuild = { viewModel.rebuildAdblockFilters(false) },
+        )
+        Phase10Overlay.BAD_FILTERS -> BadFiltersScreen(
+            repository = viewModel.adblockRepository,
+            onBack = { phase10Overlay = Phase10Overlay.ADBLOCK_SOURCES },
+        )
+        Phase10Overlay.WHITELIST -> WhitelistScreen(
+            repository = viewModel.adblockRepository,
+            onBack = { phase10Overlay = Phase10Overlay.ADBLOCK_SOURCES },
+            onExportTxt = { txt, isHosts ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText(if (isHosts) "Hosts Whitelist" else "Website Whitelist", txt))
+                viewModel.emitMessage("Copied whitelist TXT to clipboard")
+            },
+        )
+        Phase10Overlay.HIDE_ELEMENT_FILTERS -> HideElementFiltersScreen(
+            repository = viewModel.adblockRepository,
+            currentSiteUrl = state.activeTab?.url.orEmpty(),
+            onBack = { phase10Overlay = Phase10Overlay.NONE },
+            onExportTxt = { txt ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Cosmetic Rules", txt))
+                viewModel.emitMessage("Copied cosmetic rules to clipboard")
+            },
+        )
+        Phase10Overlay.PAGE_RESOURCES -> PageResourcesScreen(
+            recorder = viewModel.pageResourceRecorder,
+            adblockRepository = viewModel.adblockRepository,
+            onBack = { phase10Overlay = Phase10Overlay.NONE },
+            onOpenInNewTab = { url ->
+                phase10Overlay = Phase10Overlay.NONE
+                viewModel.openUrlInNewTab(url, select = true)
+            },
+            onOpenInIncognito = { url ->
+                phase10Overlay = Phase10Overlay.NONE
+                onOpenIncognitoWindow(url)
+            },
+        )
+        Phase10Overlay.USERSCRIPTS -> UserScriptListScreen(
+            repository = viewModel.userScriptRepository,
+            onBack = { phase10Overlay = Phase10Overlay.NONE },
+            onOpenPermissions = { script ->
+                selectedPermissionScript = script
+                phase10Overlay = Phase10Overlay.USERSCRIPT_PERMISSIONS
+            },
+            onOpenLogs = { phase10Overlay = Phase10Overlay.USERSCRIPT_LOGS },
+            onExportAll = { bundle ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Userscripts Backup", bundle))
+                viewModel.emitMessage("Copied userscripts export to clipboard")
+            },
+        )
+        Phase10Overlay.USERSCRIPT_PERMISSIONS -> {
+            val script = selectedPermissionScript
+            if (script != null) {
+                UserScriptPermissionScreen(
+                    script = script,
+                    repository = viewModel.userScriptRepository,
+                    onBack = { phase10Overlay = Phase10Overlay.USERSCRIPTS },
+                )
+            } else {
+                phase10Overlay = Phase10Overlay.USERSCRIPTS
+            }
+        }
+        Phase10Overlay.USERSCRIPT_LOGS -> UserScriptLogScreen(
+            repository = viewModel.userScriptRepository,
+            onBack = { phase10Overlay = Phase10Overlay.USERSCRIPTS },
+        )
+        Phase10Overlay.NONE -> Unit
+    }
+
+    pendingAbpSub?.let { (title, location) ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPendingAbpSubscribe,
+            title = { Text("Subscribe to Filter List?") },
+            text = { Text("$title\n$location") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.adblockRepository.addSource(title, location, com.ariaboost.app.component.adblock.FilterListType.ADBLOCK)
+                    viewModel.dismissPendingAbpSubscribe()
+                    viewModel.rebuildAdblockFilters(forceDownload = true)
+                }) { Text("Subscribe") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPendingAbpSubscribe) { Text("Cancel") }
+            },
+        )
+    }
+
+    pendingUserScriptUrl?.let { scriptUrl ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPendingUserScriptUrl,
+            title = { Text("Install Userscript?") },
+            text = { Text("Detected userscript link:\n$scriptUrl") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.dismissPendingUserScriptUrl()
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            val src = java.net.URL(scriptUrl).readText()
+                            if (src.isNotBlank()) {
+                                viewModel.userScriptRepository.installFromSource(src, scriptUrl)
+                                viewModel.emitMessage("Installed userscript")
+                            }
+                        }.onFailure {
+                            viewModel.emitMessage("Failed to install userscript: ${it.message}")
+                        }
+                    }
+                }) { Text("Install") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPendingUserScriptUrl) { Text("Cancel") }
+            },
+        )
     }
 
     if (state.showTextSizeDialog) {
