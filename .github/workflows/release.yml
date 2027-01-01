@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (defaults to v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Install Android SDK 37 and Build-Tools 36.0.0
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Build release APK and check size limit
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:checkApkSize
+
+      - name: Generate SHA-256 checksum
+        id: checksum
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          echo "${SHA256}  app-release.apk" > "app/build/outputs/apk/release/app-release.apk.sha256"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -h "$APK_PATH" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          SHA256: ${{ steps.checksum.outputs.sha256 }}
+          APK_SIZE: ${{ steps.checksum.outputs.size }}
+        run: |
+          cat > release_notes.md <<EOF
+          AriaBoost ${TAG} built by GitHub Actions for Android 8.0+ (API 26), \`arm64-v8a\`.
+
+          ### Artifact
+          - **File:** \`app-release.apk\` (${APK_SIZE}, \`arm64-v8a\`)
+          - **SHA-256:** \`${SHA256}\`
+
+          ### Caveats
+          - Release builds currently use the debug signing config when no release keystore is configured in \`app/build.gradle.kts\`.
+          - The bundled upstream \`aria2\` 1.37.0 binary uses 4 KB ELF \`LOAD\` alignment (\`0x1000\`), not 16 KB (\`0x4000\`), and has known upstream 2026 advisories (CVE-2026-71832, CVE-2026-75421).
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              app/build/outputs/apk/release/app-release.apk \
+              app/build/outputs/apk/release/app-release.apk.sha256 \
+              --clobber
+          else
+            gh release create "$TAG" \
+              app/build/outputs/apk/release/app-release.apk \
+              app/build/outputs/apk/release/app-release.apk.sha256 \
+              --title "AriaBoost ${TAG}" \
+              --notes-file release_notes.md
+          fi
