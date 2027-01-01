@@ -178,6 +178,9 @@ class MainActivity : ComponentActivity() {
             }
             ACTION_OPEN_BROWSER -> {
                 launchBrowserOnStart = true
+                if (!intent.dataString.isNullOrBlank()) {
+                    initialBrowserUrl = intent.dataString
+                }
                 return
             }
             ACTION_NEW_TAB -> {
