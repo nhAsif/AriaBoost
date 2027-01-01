@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.speech.RecognizerIntent
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -63,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -78,10 +80,44 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.ariaboost.app.common.ui.R as UiR
+import com.ariaboost.app.component.browser.BookmarkCodec
+import com.ariaboost.app.component.browser.BookmarkEntity
+import com.ariaboost.app.component.browser.BookmarkHierarchy
+import com.ariaboost.app.component.browser.BrowserDatabase
 import com.ariaboost.app.component.browser.BrowserShortcut
+import com.ariaboost.app.component.browser.HistoryClearRange
+import com.ariaboost.app.component.browser.HistoryEntity
+import com.ariaboost.app.component.browser.NewsArticle
+import com.ariaboost.app.component.browser.NewsFeedParser
+import com.ariaboost.app.component.browser.NewsFeedRepository
+import com.ariaboost.app.component.browser.NewsHiddenEntity
+import com.ariaboost.app.component.browser.NewsProvider
+import com.ariaboost.app.component.browser.ReverseImageEngine
+import com.ariaboost.app.component.browser.SavedPageEntity
+import com.ariaboost.app.component.browser.SearchEngineCatalog
+import com.ariaboost.app.component.browser.SearchEngineId
+import com.ariaboost.app.component.browser.SearchSuggestionClient
+import com.ariaboost.app.component.browser.SearchSuggestionItem
+import com.ariaboost.app.component.browser.SearchSuggestionParser
+import com.ariaboost.app.component.browser.SearchSuggestionProvider
+import com.ariaboost.app.component.browser.ShortcutTileEntity
+import com.ariaboost.app.component.browser.WebArchiveManager
 import com.ariaboost.app.component.settings.BrowserDarkMode
+import com.ariaboost.app.feature.reader.ArchiveScreen
+import com.ariaboost.app.feature.reader.ArticleTextExtractor
+import com.ariaboost.app.feature.reader.ExtractedArticle
+import com.ariaboost.app.feature.reader.ReadingScreen
+import com.ariaboost.app.feature.textviewer.TextViewerScreen
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Phase7Overlay { NONE, BOOKMARKS, HISTORY, ARCHIVE, READER }
 
 @Composable
 fun BrowserScreen(
@@ -105,6 +141,168 @@ fun BrowserScreen(
     val isTablet = configuration.screenWidthDp >= 600
     val snackbarHostState = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    // Phase 7: Data stores, Start Page, News, Bookmarks, History, Archive & Reader Mode
+    val browserDb = remember(context) { BrowserDatabase.getInstance(context) }
+    val archiveManager = remember(context) { WebArchiveManager(context) }
+    val suggestionClient = remember { SearchSuggestionClient() }
+    val newsRepository = remember { NewsFeedRepository() }
+
+    val bookmarks by browserDb.bookmarkDao().observeAll().collectAsState(initial = emptyList())
+    val historyEntries by browserDb.historyDao().observeRecent(settings.browserHistoryResultLimit).collectAsState(initial = emptyList())
+    val shortcutTiles by browserDb.shortcutTileDao().observeAll().collectAsState(initial = emptyList())
+    val hiddenNews by browserDb.newsHiddenDao().observeAll().collectAsState(initial = emptyList())
+    val savedPages by browserDb.savedPageDao().observeAll().collectAsState(initial = emptyList())
+
+    var activeOverlay by remember { mutableStateOf(Phase7Overlay.NONE) }
+    var readerArticle by remember { mutableStateOf(ExtractedArticle("", emptyList(), emptyList())) }
+    var readerHtmlSnapshot by remember { mutableStateOf("") }
+    var suggestions by remember { mutableStateOf<List<SearchSuggestionItem>>(emptyList()) }
+    var suggestionJob by remember { mutableStateOf<Job?>(null) }
+    var rawNewsArticles by remember { mutableStateOf<List<NewsArticle>>(emptyList()) }
+    var newsLoading by remember { mutableStateOf(false) }
+    var newsError by remember { mutableStateOf<String?>(null) }
+
+    val activeSearchEngine = remember(state.isIncognito, settings.browserSearchEngineNormal, settings.browserSearchEngineIncognito) {
+        SearchEngineId.fromId(if (state.isIncognito) settings.browserSearchEngineIncognito else settings.browserSearchEngineNormal)
+    }
+    val activeSuggestionProvider = remember(state.isIncognito, settings.browserSuggestionProviderNormal, settings.browserSuggestionProviderIncognito) {
+        SearchSuggestionProvider.fromId(if (state.isIncognito) settings.browserSuggestionProviderIncognito else settings.browserSuggestionProviderNormal)
+    }
+    val activeReverseImageEngine = remember(state.isIncognito, settings.browserReverseImageNormal, settings.browserReverseImageIncognito) {
+        ReverseImageEngine.fromId(if (state.isIncognito) settings.browserReverseImageIncognito else settings.browserReverseImageNormal)
+    }
+    val visibleNews = remember(rawNewsArticles, hiddenNews) {
+        NewsFeedParser.filterHidden(rawNewsArticles, hiddenNews)
+    }
+    val isCurrentBookmarked = remember(bookmarks, state.activeTab?.url) {
+        val u = state.activeTab?.url.orEmpty()
+        u.isNotBlank() && bookmarks.any { !it.isFolder && it.url == u }
+    }
+
+    val loadNews: (Boolean) -> Unit = { forceRefresh ->
+        if (settings.browserNewsFeedEnabled && !settings.browserSimpleHomepage) {
+            scope.launch {
+                newsLoading = true
+                newsError = null
+                val res = newsRepository.fetchFeed(
+                    provider = NewsProvider.fromId(settings.browserNewsProvider),
+                    language = settings.browserNewsLanguage,
+                    country = settings.browserNewsCountry,
+                    cacheMinutes = settings.browserNewsCacheMinutes,
+                    forceRefresh = forceRefresh,
+                )
+                newsLoading = false
+                res.onSuccess { rawNewsArticles = it }
+                    .onFailure { newsError = "Unable to load news feed. Tap Retry." }
+            }
+        }
+    }
+
+    LaunchedEffect(
+        settings.browserNewsFeedEnabled,
+        settings.browserSimpleHomepage,
+        settings.browserNewsProvider,
+        settings.browserNewsLanguage,
+        settings.browserNewsCountry,
+    ) {
+        if (settings.browserNewsFeedEnabled && !settings.browserSimpleHomepage) {
+            loadNews(false)
+        } else {
+            rawNewsArticles = emptyList()
+        }
+    }
+
+    // Record non-incognito visits in history
+    LaunchedEffect(state.activeTab?.url, state.activeTab?.title, state.isIncognito) {
+        val tab = state.activeTab ?: return@LaunchedEffect
+        val url = tab.url.trim()
+        if (state.isIncognito || url.isBlank() || url == "about:blank" || url.startsWith("ariaboost://")) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            val existing = browserDb.historyDao().getByUrl(url)
+            browserDb.historyDao().upsert(
+                HistoryEntity(
+                    url = url,
+                    title = tab.title.ifBlank { existing?.title.orEmpty() },
+                    visitedAt = System.currentTimeMillis(),
+                    visitCount = (existing?.visitCount ?: 0) + 1,
+                ),
+            )
+        }
+    }
+
+    val voiceSearchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            val searchUrl = SearchEngineCatalog.buildSearchUrl(activeSearchEngine, spoken, settings.browserCustomSearchTemplate)
+            viewModel.loadUrlInActiveTab(searchUrl)
+        }
+    }
+
+    val exportHtmlLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val html = BookmarkCodec.exportToHtml(bookmarks)
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(html.toByteArray(Charsets.UTF_8)) }
+                }
+                viewModel.emitMessage("Exported bookmarks (HTML)")
+            }
+        }
+    }
+
+    val exportTsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/tab-separated-values"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val tsv = BookmarkCodec.exportToTsv(bookmarks)
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(tsv.toByteArray(Charsets.UTF_8)) }
+                }
+                viewModel.emitMessage("Exported bookmarks (TSV)")
+            }
+        }
+    }
+
+    val importBookmarksLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val content = runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull().orEmpty()
+                val parsed = if (content.trimStart().startsWith("<!DOCTYPE", ignoreCase = true) || content.contains("<A ", ignoreCase = true)) {
+                    BookmarkCodec.importFromHtml(content)
+                } else {
+                    BookmarkCodec.importFromTsv(content)
+                }
+                val count = BookmarkCodec.persistImportedRecords(
+                    records = parsed.items,
+                    existingItems = browserDb.bookmarkDao().getAll(),
+                    insertFn = { browserDb.bookmarkDao().insert(it) },
+                )
+                viewModel.emitMessage("Imported $count bookmarks (${parsed.skippedInvalid} skipped)")
+            }
+        }
+    }
+
+    val openInternalRoute: (String) -> Boolean = { raw ->
+        when (raw.lowercase()) {
+            "ariaboost://bookmarks" -> { activeOverlay = Phase7Overlay.BOOKMARKS; true }
+            "ariaboost://history" -> { activeOverlay = Phase7Overlay.HISTORY; true }
+            "ariaboost://archive" -> { activeOverlay = Phase7Overlay.ARCHIVE; true }
+            "ariaboost://downloads" -> { onReturnToDownloads(); true }
+            "ariaboost://settings" -> { viewModel.setShowBrowserSettings(true); true }
+            else -> false
+        }
+    }
 
     // File chooser state for <input type="file" multiple>
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -473,10 +671,108 @@ fun BrowserScreen(
                                             )
                                         }
                                     } else {
-                                        BrowserStartPage(
+                                        StartPageScreen(
+                                            searchEngine = activeSearchEngine,
                                             isIncognito = state.isIncognito,
-                                            onOpenUrl = viewModel::loadUrlInActiveTab,
-                                            onFocusAddressBar = { viewModel.setAddressBarFocused(true, "") },
+                                            simpleMode = settings.browserSimpleHomepage,
+                                            showNewsFeed = settings.browserNewsFeedEnabled,
+                                            tiles = shortcutTiles,
+                                            suggestions = suggestions,
+                                            newsArticles = visibleNews,
+                                            newsLoading = newsLoading,
+                                            newsError = newsError,
+                                            onSearchQueryChange = { q ->
+                                                suggestionJob?.cancel()
+                                                if (q.isBlank()) {
+                                                    suggestions = emptyList()
+                                                } else {
+                                                    suggestionJob = scope.launch {
+                                                        delay(160)
+                                                        val remote = suggestionClient.fetchSuggestions(activeSuggestionProvider, q)
+                                                        suggestions = SearchSuggestionParser.mergeWithBookmarks(
+                                                            query = q,
+                                                            remoteSuggestions = remote,
+                                                            bookmarks = bookmarks,
+                                                            excludeBookmarks = settings.browserExcludeBookmarkSuggestions,
+                                                            allowBookmarklets = settings.browserAllowBookmarkletSuggestions,
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onSubmitSearch = { q ->
+                                                suggestions = emptyList()
+                                                val url = SearchEngineCatalog.buildSearchUrl(activeSearchEngine, q, settings.browserCustomSearchTemplate)
+                                                viewModel.loadUrlInActiveTab(url)
+                                            },
+                                            onSuggestionClick = { item ->
+                                                suggestions = emptyList()
+                                                val target = item.url
+                                                if (target != null) {
+                                                    viewModel.loadUrlInActiveTab(target)
+                                                } else {
+                                                    val url = SearchEngineCatalog.buildSearchUrl(activeSearchEngine, item.title, settings.browserCustomSearchTemplate)
+                                                    viewModel.loadUrlInActiveTab(url)
+                                                }
+                                            },
+                                            onVoiceSearchClick = {
+                                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Voice search")
+                                                }
+                                                runCatching { voiceSearchLauncher.launch(intent) }
+                                                    .onFailure { viewModel.emitMessage("Voice search unavailable") }
+                                            },
+                                            onReverseImageSearchClick = {
+                                                viewModel.loadUrlInActiveTab(activeReverseImageEngine.uploadPageUrl)
+                                            },
+                                            onTileClick = { tile ->
+                                                if (!openInternalRoute(tile.targetUrl)) {
+                                                    viewModel.loadUrlInActiveTab(tile.targetUrl)
+                                                }
+                                            },
+                                            onSaveTile = { tile ->
+                                                scope.launch(Dispatchers.IO) {
+                                                    if (shortcutTiles.size >= ShortcutTileEntity.MAX_TILES && shortcutTiles.none { it.id == tile.id }) {
+                                                        viewModel.emitMessage("Maximum ${ShortcutTileEntity.MAX_TILES} shortcuts reached")
+                                                    } else {
+                                                        val order = if (tile.sortOrder == Int.MAX_VALUE) shortcutTiles.size else tile.sortOrder
+                                                        browserDb.shortcutTileDao().upsert(tile.copy(sortOrder = order))
+                                                    }
+                                                }
+                                            },
+                                            onDeleteTile = { tile ->
+                                                scope.launch(Dispatchers.IO) {
+                                                    browserDb.shortcutTileDao().deleteById(tile.id)
+                                                }
+                                            },
+                                            onReorderTile = { tile, newIndex ->
+                                                scope.launch(Dispatchers.IO) {
+                                                    val mutable = shortcutTiles.toMutableList()
+                                                    val oldIndex = mutable.indexOfFirst { it.id == tile.id }
+                                                    if (oldIndex in mutable.indices && newIndex in mutable.indices) {
+                                                        val moved = mutable.removeAt(oldIndex)
+                                                        mutable.add(newIndex, moved)
+                                                        mutable.forEachIndexed { idx, item ->
+                                                            browserDb.shortcutTileDao().updateSortOrder(item.id, idx)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onRefreshNews = { loadNews(true) },
+                                            onOpenNews = { article, incognito ->
+                                                if (incognito) onOpenIncognitoWindow(article.url)
+                                                else viewModel.loadUrlInActiveTab(article.url)
+                                            },
+                                            onShareNews = { article ->
+                                                viewModel.emitShare(article.title, article.url)
+                                            },
+                                            onHideNews = { kind, value ->
+                                                scope.launch(Dispatchers.IO) {
+                                                    browserDb.newsHiddenDao().insert(
+                                                        NewsHiddenEntity(kind = kind, value = NewsFeedParser.normalizeFilterValue(value)),
+                                                    )
+                                                }
+                                            },
                                         )
                                     }
 
@@ -635,6 +931,100 @@ fun BrowserScreen(
                 }
             },
             onReturnToDownloads = onReturnToDownloads,
+            isCurrentPageBookmarked = isCurrentBookmarked,
+            onToggleBookmarkCurrent = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                if (active.url.isBlank() || active.url == "about:blank") return@BrowserMenuSheet
+                scope.launch(Dispatchers.IO) {
+                    val existing = browserDb.bookmarkDao().findByUrl(active.url)
+                    if (existing != null) {
+                        browserDb.bookmarkDao().deleteById(existing.id)
+                        viewModel.emitMessage("Bookmark removed")
+                    } else {
+                        browserDb.bookmarkDao().insert(
+                            BookmarkEntity(
+                                title = active.title.ifBlank { active.url },
+                                url = active.url,
+                                isFolder = false,
+                                parentId = BookmarkEntity.ROOT_FOLDER_ID,
+                            ),
+                        )
+                        viewModel.emitMessage("Bookmarked page")
+                    }
+                }
+            },
+            onBookmarkAllTabs = {
+                val tabsToSave = state.tabs.filter { it.url.isNotBlank() && it.url != "about:blank" }
+                if (tabsToSave.isEmpty()) return@BrowserMenuSheet
+                scope.launch(Dispatchers.IO) {
+                    val folderId = browserDb.bookmarkDao().insert(
+                        BookmarkEntity(title = "Saved tabs", isFolder = true, parentId = BookmarkEntity.ROOT_FOLDER_ID),
+                    )
+                    tabsToSave.forEachIndexed { idx, tab ->
+                        browserDb.bookmarkDao().insert(
+                            BookmarkEntity(
+                                title = tab.title.ifBlank { tab.url },
+                                url = tab.url,
+                                isFolder = false,
+                                parentId = folderId,
+                                sortOrder = idx,
+                            ),
+                        )
+                    }
+                    viewModel.emitMessage("Bookmarked ${tabsToSave.size} tabs")
+                }
+            },
+            onOpenBookmarks = { activeOverlay = Phase7Overlay.BOOKMARKS },
+            onOpenHistory = { activeOverlay = Phase7Overlay.HISTORY },
+            onOpenArchive = { activeOverlay = Phase7Overlay.ARCHIVE },
+            onSavePageOffline = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                val wv = viewModel.webViewPool.getIfLive(active.id) ?: return@BrowserMenuSheet
+                archiveManager.saveWebViewArchive(
+                    webView = wv,
+                    title = active.title,
+                    sourceUrl = active.url,
+                    useTitleAsFilename = settings.browserArchiveUseTitleFilename,
+                ) { result ->
+                    result.onSuccess { entity ->
+                        scope.launch(Dispatchers.IO) {
+                            browserDb.savedPageDao().insert(entity)
+                        }
+                        viewModel.emitMessage("Saved page offline")
+                    }.onFailure {
+                        viewModel.emitMessage("Failed to save page offline")
+                    }
+                }
+            },
+            onOpenReaderMode = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                val wv = viewModel.webViewPool.getIfLive(active.id) ?: return@BrowserMenuSheet
+                wv.evaluateJavascript("(function(){return document.documentElement.outerHTML;})();") { raw ->
+                    val decoded = decodeEvaluateJsString(raw)
+                    readerHtmlSnapshot = decoded
+                    readerArticle = ArticleTextExtractor.extract(decoded, active.url)
+                    activeOverlay = Phase7Overlay.READER
+                }
+            },
+            onAddCurrentToShortcuts = {
+                val active = state.activeTab ?: return@BrowserMenuSheet
+                if (active.url.isBlank() || active.url == "about:blank") return@BrowserMenuSheet
+                scope.launch(Dispatchers.IO) {
+                    if (shortcutTiles.size >= ShortcutTileEntity.MAX_TILES) {
+                        viewModel.emitMessage("Maximum ${ShortcutTileEntity.MAX_TILES} shortcuts reached")
+                    } else {
+                        browserDb.shortcutTileDao().upsert(
+                            ShortcutTileEntity(
+                                id = UUID.randomUUID().toString(),
+                                title = active.title.ifBlank { active.url }.take(48),
+                                targetUrl = active.url,
+                                sortOrder = shortcutTiles.size,
+                            ),
+                        )
+                        viewModel.emitMessage("Added to start page shortcuts")
+                    }
+                }
+            },
         )
     }
 
@@ -647,15 +1037,152 @@ fun BrowserScreen(
     }
 
     if (state.showPageSourceDialog) {
-        PageSourceDialog(
+        TextViewerScreen(
             title = state.pageSourceTitle,
-            source = state.pageSourceContent,
-            onCopy = {
-                viewModel.emitCopy("Page source", state.pageSourceContent)
-                viewModel.emitMessage("Copied page source")
+            content = state.pageSourceContent,
+            onBack = viewModel::dismissPageSource,
+            onSaveToFile = { text ->
+                val res = archiveManager.saveHtmlSnapshot(
+                    html = text,
+                    title = state.pageSourceTitle.ifBlank { "page_source" },
+                    sourceUrl = state.activeTab?.url.orEmpty(),
+                    useTitleAsFilename = true,
+                )
+                res.onSuccess { viewModel.emitMessage("Saved to ${it.localPath}") }
+                    .onFailure { viewModel.emitMessage("Failed to save file") }
             },
-            onDismiss = viewModel::dismissPageSource,
         )
+    }
+
+    when (activeOverlay) {
+        Phase7Overlay.BOOKMARKS -> {
+            BookmarksScreen(
+                bookmarks = bookmarks,
+                foldersFirst = settings.browserBookmarkShowFoldersFirst,
+                onBack = { activeOverlay = Phase7Overlay.NONE },
+                onOpenUrl = { url ->
+                    activeOverlay = Phase7Overlay.NONE
+                    viewModel.loadUrlInActiveTab(url)
+                },
+                onAddBookmark = { title, url, parentId, isFolder ->
+                    scope.launch(Dispatchers.IO) {
+                        browserDb.bookmarkDao().insert(
+                            BookmarkEntity(title = title, url = url, isFolder = isFolder, parentId = parentId),
+                        )
+                    }
+                },
+                onUpdateBookmark = { id, title, url ->
+                    scope.launch(Dispatchers.IO) {
+                        browserDb.bookmarkDao().updateBookmarkDetails(id, title, url)
+                    }
+                },
+                onMoveItems = { ids, targetFolderId ->
+                    val blocked = BookmarkHierarchy.wouldCreateCycle(bookmarks, ids.toSet(), targetFolderId)
+                    if (blocked) {
+                        false
+                    } else {
+                        scope.launch(Dispatchers.IO) {
+                            browserDb.bookmarkDao().moveToFolder(ids, targetFolderId)
+                        }
+                        true
+                    }
+                },
+                onDeleteIds = { ids ->
+                    scope.launch(Dispatchers.IO) { browserDb.bookmarkDao().deleteByIds(ids) }
+                },
+                onDeleteAll = {
+                    scope.launch(Dispatchers.IO) { browserDb.bookmarkDao().deleteAll() }
+                },
+                onExportHtml = { exportHtmlLauncher.launch("bookmarks.html") },
+                onExportTsv = { exportTsvLauncher.launch("bookmarks.tsv") },
+                onImportBookmarks = { importBookmarksLauncher.launch(arrayOf("text/html", "text/tab-separated-values", "text/plain", "*/*")) },
+            )
+        }
+        Phase7Overlay.HISTORY -> {
+            BrowserHistoryScreen(
+                entries = historyEntries,
+                resultLimit = settings.browserHistoryResultLimit,
+                onBack = { activeOverlay = Phase7Overlay.NONE },
+                onOpenUrl = { url, incognito ->
+                    activeOverlay = Phase7Overlay.NONE
+                    if (incognito) onOpenIncognitoWindow(url) else viewModel.loadUrlInActiveTab(url)
+                },
+                onCopyUrl = { url ->
+                    viewModel.emitCopy("URL", url)
+                    viewModel.emitMessage("Copied URL")
+                },
+                onShareUrl = { url, title ->
+                    viewModel.emitShare(title.ifBlank { "Share link" }, url)
+                },
+                onDeleteUrls = { urls ->
+                    scope.launch(Dispatchers.IO) { browserDb.historyDao().deleteByUrls(urls) }
+                },
+                onClearRange = { range ->
+                    scope.launch(Dispatchers.IO) {
+                        if (range == HistoryClearRange.ALL_TIME) {
+                            browserDb.historyDao().deleteAll()
+                        } else {
+                            browserDb.historyDao().deleteSince(WebArchiveManager.cutoffTimestampMs(range))
+                        }
+                    }
+                },
+            )
+        }
+        Phase7Overlay.ARCHIVE -> {
+            ArchiveScreen(
+                pages = savedPages,
+                onBack = { activeOverlay = Phase7Overlay.NONE },
+                onOpenInReader = { page ->
+                    scope.launch(Dispatchers.IO) {
+                        val content = runCatching { File(page.localPath).readText(Charsets.UTF_8) }.getOrDefault("")
+                        readerHtmlSnapshot = content
+                        readerArticle = ArticleTextExtractor.extract(content, page.sourceUrl)
+                        activeOverlay = Phase7Overlay.READER
+                    }
+                },
+                onOpenOffline = { page ->
+                    activeOverlay = Phase7Overlay.NONE
+                    viewModel.loadUrlInActiveTab("file://${page.localPath}")
+                },
+                onOpenLive = { page ->
+                    activeOverlay = Phase7Overlay.NONE
+                    viewModel.loadUrlInActiveTab(page.sourceUrl)
+                },
+                onShare = { page -> viewModel.emitShare(page.title, page.sourceUrl) },
+                onRename = { id, newTitle ->
+                    scope.launch(Dispatchers.IO) { browserDb.savedPageDao().updateTitle(id, newTitle) }
+                },
+                onDeleteIds = { ids ->
+                    scope.launch(Dispatchers.IO) {
+                        ids.forEach { id ->
+                            browserDb.savedPageDao().getById(id)?.let { archiveManager.deleteArchiveFile(it.localPath) }
+                        }
+                        browserDb.savedPageDao().deleteByIds(ids)
+                    }
+                },
+            )
+        }
+        Phase7Overlay.READER -> {
+            ReadingScreen(
+                article = readerArticle,
+                onBack = { activeOverlay = Phase7Overlay.NONE },
+                onSaveToArchive = {
+                    val html = readerHtmlSnapshot.ifBlank { readerArticle.fullText }
+                    scope.launch(Dispatchers.IO) {
+                        archiveManager.saveHtmlSnapshot(
+                            html = html,
+                            title = readerArticle.title,
+                            sourceUrl = readerArticle.sourceUrl,
+                            useTitleAsFilename = settings.browserArchiveUseTitleFilename,
+                        ).onSuccess { entity ->
+                            browserDb.savedPageDao().insert(entity)
+                            viewModel.emitMessage("Saved article to Archive")
+                        }
+                    }
+                },
+            )
+        }
+        Phase7Overlay.NONE -> Unit
     }
 
     if (state.showTextSizeDialog) {
@@ -831,6 +1358,25 @@ private fun BrowserStartPage(
             }
         }
     }
+}
+
+private fun decodeEvaluateJsString(raw: String?): String {
+    if (raw.isNullOrBlank() || raw == "null") return ""
+    val unquoted = if (raw.length >= 2 && raw.first() == '"' && raw.last() == '"') {
+        raw.substring(1, raw.length - 1)
+    } else {
+        raw
+    }
+    return unquoted
+        .replace("\\u003C", "<")
+        .replace("\\u003E", ">")
+        .replace("\\u003c", "<")
+        .replace("\\u003e", ">")
+        .replace("\\n", "\n")
+        .replace("\\r", "\r")
+        .replace("\\t", "\t")
+        .replace("\\\"", "\"")
+        .replace("\\\\", "\\")
 }
 
 private fun printWebView(context: Context, webView: WebView, jobName: String) {
