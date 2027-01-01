@@ -77,7 +77,7 @@ jobs:
         run: |
           mkdir -p /tmp/src "$PREFIX"
           cd /tmp/src
-          curl -fsSL "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz" | tar xz
+          curl -fsSL "https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz" | tar xz
           cd "zlib-${ZLIB_VERSION}"
           CHOST="$ARCH" CFLAGS="-O2 -fPIC $EXTRA_CFLAGS" LDFLAGS="$COMMON_LDFLAGS" \
             ./configure --prefix="$PREFIX" --static
