@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "browser_tabs")
@@ -127,15 +129,96 @@ interface UrlToAppMappingDao {
 }
 
 @Database(
-    entities = [TabEntity::class, UrlToAppMappingEntity::class],
-    version = 1,
+    entities = [
+        TabEntity::class,
+        UrlToAppMappingEntity::class,
+        BookmarkEntity::class,
+        HistoryEntity::class,
+        ShortcutTileEntity::class,
+        NewsHiddenEntity::class,
+        SavedPageEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class BrowserDatabase : RoomDatabase() {
     abstract fun tabDao(): TabDao
     abstract fun urlToAppMappingDao(): UrlToAppMappingDao
+    abstract fun bookmarkDao(): BookmarkDao
+    abstract fun historyDao(): HistoryDao
+    abstract fun shortcutTileDao(): ShortcutTileDao
+    abstract fun newsHiddenDao(): NewsHiddenDao
+    abstract fun savedPageDao(): SavedPageDao
 
     companion object {
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_1_2_STATEMENTS.forEach { sql -> db.execSQL(sql) }
+            }
+        }
+
+        val MIGRATION_1_2_STATEMENTS: List<String> = listOf(
+            """
+            CREATE TABLE IF NOT EXISTS `bookmarks` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `url` TEXT NOT NULL,
+                `is_folder` INTEGER NOT NULL,
+                `parent_id` INTEGER NOT NULL,
+                `sort_order` INTEGER NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+            "CREATE INDEX IF NOT EXISTS `index_bookmarks_parent_id` ON `bookmarks` (`parent_id`)",
+            "CREATE INDEX IF NOT EXISTS `index_bookmarks_url` ON `bookmarks` (`url`)",
+            """
+            CREATE TABLE IF NOT EXISTS `browser_history` (
+                `url` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `visited_at` INTEGER NOT NULL,
+                `visit_count` INTEGER NOT NULL,
+                PRIMARY KEY(`url`)
+            )
+            """.trimIndent(),
+            "CREATE INDEX IF NOT EXISTS `index_browser_history_visited_at` ON `browser_history` (`visited_at`)",
+            """
+            CREATE TABLE IF NOT EXISTS `shortcut_tiles` (
+                `id` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `target_url` TEXT NOT NULL,
+                `icon_path` TEXT,
+                `circle_crop` INTEGER NOT NULL,
+                `sort_order` INTEGER NOT NULL,
+                `is_internal_route` INTEGER NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+            """
+            CREATE TABLE IF NOT EXISTS `news_hidden_items` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `kind` TEXT NOT NULL,
+                `value` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_news_hidden_items_kind_value` ON `news_hidden_items` (`kind`, `value`)",
+            """
+            CREATE TABLE IF NOT EXISTS `saved_pages` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `source_url` TEXT NOT NULL,
+                `local_path` TEXT NOT NULL,
+                `size_bytes` INTEGER NOT NULL,
+                `mime_type` TEXT NOT NULL,
+                `saved_at` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+            "CREATE INDEX IF NOT EXISTS `index_saved_pages_saved_at` ON `saved_pages` (`saved_at`)",
+            "CREATE INDEX IF NOT EXISTS `index_saved_pages_source_url` ON `saved_pages` (`source_url`)",
+        )
+
         @Volatile
         private var instance: BrowserDatabase? = null
 
@@ -145,7 +228,10 @@ abstract class BrowserDatabase : RoomDatabase() {
                     context.applicationContext,
                     BrowserDatabase::class.java,
                     "browser.db",
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
         }
     }
