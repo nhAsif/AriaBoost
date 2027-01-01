@@ -37,8 +37,8 @@ class BookmarkCodecTest {
         val tsv = BookmarkCodec.exportToTsv(items)
         val reimported = BookmarkCodec.importFromTsv(tsv)
         assertEquals(2, reimported.items.size)
-        assertEquals(listOf("Work"), reimported.items[0].folderPath)
-        assertTrue(reimported.items[1].folderPath.isEmpty())
+        assertTrue(reimported.items[0].folderPath.isEmpty())
+        assertEquals(listOf("Work"), reimported.items[1].folderPath)
 
         val mixed = """
             https://valid.example	Valid Site

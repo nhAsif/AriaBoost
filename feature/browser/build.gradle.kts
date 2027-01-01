@@ -13,6 +13,8 @@ dependencies {
     api(project(":component:browser"))
     implementation(project(":component:settings"))
     implementation(project(":component:downloads"))
+    implementation(project(":feature:reader"))
+    implementation(project(":feature:textviewer"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
