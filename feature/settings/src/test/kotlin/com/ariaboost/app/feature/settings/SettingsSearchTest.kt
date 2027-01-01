@@ -20,4 +20,10 @@ class SettingsSearchTest {
     fun emptyQueryReturnsAllEntries() {
         assertTrue(searchSettingsRegistry("").size == SettingsRegistry.entries.size)
     }
+
+    @Test
+    fun everyRegistryEntryHasASearchTarget() {
+        val unmapped = SettingsRegistry.entries.filter { resolveSettingsSearchTarget(it.key) == null }
+        assertTrue("Unmapped settings search entries: ${unmapped.map { it.key }}", unmapped.isEmpty())
+    }
 }

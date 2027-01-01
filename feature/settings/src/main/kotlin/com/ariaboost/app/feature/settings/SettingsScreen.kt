@@ -104,6 +104,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editingIntSetting by remember { mutableStateOf<IntSettingDialog?>(null) }
+    var editingBoolSetting by remember { mutableStateOf<BooleanSettingDialog?>(null) }
+    var showSearchEnginesDialog by remember { mutableStateOf(false) }
     var subPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
     var showFolderPicker by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
@@ -595,25 +597,117 @@ fun SettingsScreen(
     if (showSearchSheet) {
         SettingsSearchSheet(
             onSelect = { entry ->
-                when (entry.key) {
-                    "domain_part_limits" -> subPage = SettingsSubPage.DOMAIN_PART_LIMITS
-                    "website_limits" -> subPage = SettingsSubPage.WEBSITE_LIMITS
-                    "saved_credentials" -> subPage = SettingsSubPage.SAVED_CREDENTIALS
-                    "notifications" -> subPage = SettingsSubPage.NOTIFICATIONS
-                    "overlay" -> subPage = SettingsSubPage.OVERLAY
-                    "scheduler" -> onOpenScheduler?.invoke()
-                    "automation" -> subPage = SettingsSubPage.AUTOMATION
-                    "torrent_settings", "torrent_disable", "torrent_trackers",
-                    "torrent_encryption", "torrent_ip_filter", "torrent_peer_info",
-                    -> subPage = SettingsSubPage.TORRENT
-                    "qs_tiles" -> onOpenTileSettings?.invoke()
-                    "sdk_access" -> subPage = SettingsSubPage.SDK_ACCESS
-                    "one_time_messages" -> subPage = SettingsSubPage.ONE_TIME_MESSAGES
-                    "feedback" -> showFeedbackDialog = true
-                    "battery_optimization", "changelog" -> subPage = SettingsSubPage.HELP_CHANGELOG
+                when (resolveSettingsSearchTarget(entry.key)) {
+                    SettingsSearchTarget.DOMAIN_PART_LIMITS -> subPage = SettingsSubPage.DOMAIN_PART_LIMITS
+                    SettingsSearchTarget.WEBSITE_LIMITS -> subPage = SettingsSubPage.WEBSITE_LIMITS
+                    SettingsSearchTarget.SAVED_CREDENTIALS -> subPage = SettingsSubPage.SAVED_CREDENTIALS
+                    SettingsSearchTarget.NOTIFICATIONS -> subPage = SettingsSubPage.NOTIFICATIONS
+                    SettingsSearchTarget.OVERLAY -> subPage = SettingsSubPage.OVERLAY
+                    SettingsSearchTarget.SCHEDULER -> onOpenScheduler?.invoke()
+                    SettingsSearchTarget.AUTOMATION -> subPage = SettingsSubPage.AUTOMATION
+                    SettingsSearchTarget.TORRENT -> subPage = SettingsSubPage.TORRENT
+                    SettingsSearchTarget.QS_TILES -> onOpenTileSettings?.invoke()
+                    SettingsSearchTarget.SDK_ACCESS -> subPage = SettingsSubPage.SDK_ACCESS
+                    SettingsSearchTarget.ONE_TIME_MESSAGES -> subPage = SettingsSubPage.ONE_TIME_MESSAGES
+                    SettingsSearchTarget.FEEDBACK_DIALOG -> showFeedbackDialog = true
+                    SettingsSearchTarget.HELP_CHANGELOG -> subPage = SettingsSubPage.HELP_CHANGELOG
+                    SettingsSearchTarget.INT_SETTING -> {
+                        editingIntSetting = intSettingDialogFor(entry.key, settings, onUpdateSettings)
+                    }
+                    SettingsSearchTarget.BOOLEAN_SETTING -> {
+                        editingBoolSetting = booleanSettingDialogFor(entry, onUpdateSettings)
+                    }
+                    SettingsSearchTarget.SEARCH_ENGINES -> showSearchEnginesDialog = true
+                    null -> Unit
                 }
             },
             onDismiss = { showSearchSheet = false },
+        )
+    }
+
+    editingBoolSetting?.let { dlg ->
+        AlertDialog(
+            onDismissRequest = { editingBoolSetting = null },
+            title = { Text(dlg.title) },
+            text = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { dlg.onToggle(!dlg.checked(settings)) },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = dlg.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                    )
+                    Switch(
+                        checked = dlg.checked(settings),
+                        onCheckedChange = dlg.onToggle,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { editingBoolSetting = null }) { Text("Done") }
+            },
+        )
+    }
+
+    if (showSearchEnginesDialog) {
+        val engines = listOf(
+            "google" to "Google",
+            "duckduckgo" to "DuckDuckGo",
+            "bing" to "Bing",
+            "brave" to "Brave",
+        )
+        AlertDialog(
+            onDismissRequest = { showSearchEnginesDialog = false },
+            title = { Text("Search engines") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Normal mode", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        engines.forEach { (id, label) ->
+                            ToggleButton(
+                                checked = settings.browserSearchEngineNormal == id,
+                                onCheckedChange = {
+                                    onUpdateSettings { s ->
+                                        s.copy(phase7 = s.phase7.copy(searchEngineNormal = id))
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    Text("Incognito mode", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        engines.forEach { (id, label) ->
+                            ToggleButton(
+                                checked = settings.browserSearchEngineIncognito == id,
+                                onCheckedChange = {
+                                    onUpdateSettings { s ->
+                                        s.copy(phase7 = s.phase7.copy(searchEngineIncognito = id))
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showSearchEnginesDialog = false }) { Text("Done") }
+            },
         )
     }
 
@@ -832,6 +926,84 @@ private data class IntSettingDialog(
     val initial: Int,
     val onSave: (Int) -> Unit,
 )
+
+private data class BooleanSettingDialog(
+    val title: String,
+    val summary: String,
+    val checked: (AppSettings) -> Boolean,
+    val onToggle: (Boolean) -> Unit,
+)
+
+private fun intSettingDialogFor(
+    key: String,
+    settings: AppSettings,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+): IntSettingDialog? = when (key) {
+    "max_concurrent" -> IntSettingDialog(
+        title = "Simultaneous downloads",
+        label = "Count (1 to 16)",
+        initial = settings.maxConcurrentDownloads,
+    ) { v -> onUpdateSettings { it.copy(maxConcurrentDownloads = v.coerceIn(1, 16)) } }
+    "default_connections" -> IntSettingDialog(
+        title = "Default connections per task",
+        label = "Count (1 to 16)",
+        initial = settings.defaultConnections,
+    ) { v -> onUpdateSettings { it.copy(defaultConnections = v.coerceIn(1, 16)) } }
+    "retry_count" -> IntSettingDialog(
+        title = "Retry count",
+        label = "Retries (0 = unlimited)",
+        initial = settings.retryCount,
+    ) { v -> onUpdateSettings { it.copy(retryCount = v.coerceAtLeast(0)) } }
+    "retry_interval" -> IntSettingDialog(
+        title = "Retry interval",
+        label = "Seconds between retries",
+        initial = settings.retryIntervalSec,
+    ) { v -> onUpdateSettings { it.copy(retryIntervalSec = v.coerceAtLeast(1)) } }
+    "battery_stop" -> IntSettingDialog(
+        title = "Stop on low battery",
+        label = "Percent (0 = disabled)",
+        initial = settings.batteryStopPercent,
+    ) { v -> onUpdateSettings { it.copy(batteryStopPercent = v.coerceIn(0, 100)) } }
+    else -> null
+}
+
+private fun booleanSettingDialogFor(
+    entry: SettingsRegistryEntry,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+): BooleanSettingDialog? {
+    fun dlg(
+        getter: (AppSettings) -> Boolean,
+        setter: (Boolean) -> Unit,
+    ) = BooleanSettingDialog(
+        title = entry.title,
+        summary = entry.summary,
+        checked = getter,
+        onToggle = setter,
+    )
+    return when (entry.key) {
+        "wifi_only" -> dlg({ it.wifiOnly }) { v -> onUpdateSettings { it.copy(wifiOnly = v) } }
+        "pause_on_metered" -> dlg({ it.pauseOnMetered }) { v -> onUpdateSettings { it.copy(pauseOnMetered = v) } }
+        "pre_allocate" -> dlg({ it.preAllocate }) { v -> onUpdateSettings { it.copy(preAllocate = v) } }
+        "okhttp_provider" -> dlg({ it.useOkHttpProvider }) { v -> onUpdateSettings { it.copy(useOkHttpProvider = v) } }
+        "speed_recovery" -> dlg({ it.httpSpeedRecovery }) { v -> onUpdateSettings { it.copy(httpSpeedRecovery = v) } }
+        "retry_enabled" -> dlg({ it.retryEnabled }) { v -> onUpdateSettings { it.copy(retryEnabled = v) } }
+        "wake_lock" -> dlg({ it.acquireWakeLock }) { v -> onUpdateSettings { it.copy(acquireWakeLock = v) } }
+        "wifi_lock" -> dlg({ it.acquireWifiLock }) { v -> onUpdateSettings { it.copy(acquireWifiLock = v) } }
+        "file_cataloging" -> dlg({ it.fileCatalogingEnabled }) { v -> onUpdateSettings { it.copy(fileCatalogingEnabled = v) } }
+        "speed_limiter_cascade" -> dlg({ it.speedLimiterCascade }) { v -> onUpdateSettings { it.copy(speedLimiterCascade = v) } }
+        "keep_screen_on" -> dlg({ it.keepScreenOn }) { v -> onUpdateSettings { it.copy(keepScreenOn = v) } }
+        "companion_open_sheet" -> dlg({ it.useCompanionOpenSheet }) { v -> onUpdateSettings { it.copy(useCompanionOpenSheet = v) } }
+        "disable_subtitle_capture" -> dlg({ it.disableSubtitleCapture }) { v -> onUpdateSettings { it.copy(disableSubtitleCapture = v) } }
+        "download_subtitles_videos_folder" -> dlg({ it.downloadSubtitlesInVideosFolder }) { v -> onUpdateSettings { it.copy(downloadSubtitlesInVideosFolder = v) } }
+        "hide_vpn_message" -> dlg({ it.hideVpnMessage }) { v -> onUpdateSettings { it.copy(hideVpnMessage = v) } }
+        "open_browser_home_back_lp" -> dlg({ it.openBrowserOnHomeBackLongPress }) { v -> onUpdateSettings { it.copy(openBrowserOnHomeBackLongPress = v) } }
+        "bookmark_show_folders_first" -> dlg({ it.browserBookmarkShowFoldersFirst }) { v -> onUpdateSettings { s -> s.copy(phase7 = s.phase7.copy(bookmarkShowFoldersFirst = v)) } }
+        "exclude_bookmark_search_sug" -> dlg({ it.browserExcludeBookmarkSuggestions }) { v -> onUpdateSettings { s -> s.copy(phase7 = s.phase7.copy(excludeBookmarkSuggestions = v)) } }
+        "allow_bookmarklet_search_sug" -> dlg({ it.browserAllowBookmarkletSuggestions }) { v -> onUpdateSettings { s -> s.copy(phase7 = s.phase7.copy(allowBookmarkletSuggestions = v)) } }
+        "browser_news_feed" -> dlg({ it.browserNewsFeedEnabled }) { v -> onUpdateSettings { s -> s.copy(phase7 = s.phase7.copy(newsFeedEnabled = v)) } }
+        else -> null
+    }
+}
 
 @Composable
 fun LicensesDialog(onDismiss: () -> Unit) {
