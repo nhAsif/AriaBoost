@@ -144,7 +144,11 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PREFIX" \
             -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF \
             -DCRYPTO_BACKEND=OpenSSL \
+            -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
             -DOPENSSL_ROOT_DIR="$PREFIX" \
+            -DOPENSSL_INCLUDE_DIR="$PREFIX/include" \
+            -DOPENSSL_CRYPTO_LIBRARY="$PREFIX/lib/libcrypto.a" \
+            -DOPENSSL_SSL_LIBRARY="$PREFIX/lib/libssl.a" \
             -DCMAKE_C_FLAGS="-O2 -fPIC $EXTRA_CFLAGS" \
             -DCMAKE_SHARED_LINKER_FLAGS="$COMMON_LDFLAGS" \
             -DCMAKE_EXE_LINKER_FLAGS="$COMMON_LDFLAGS"
