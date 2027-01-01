@@ -1,7 +1,34 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.isFile) {
+        keystorePropertiesFile.inputStream().use(::load)
+    }
+}
+
+fun signingValue(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propName)?.takeIf { it.isNotBlank() }
+        ?: (findProperty(propName) as? String)?.takeIf { it.isNotBlank() }
+
+val releaseStorePath = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+val releaseStoreFile = releaseStorePath?.let { rootProject.file(it) }?.takeIf { it.isFile }
+val releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+val allowDebugSigning = (findProperty("allowDebugSigning") as? String)?.toBoolean() == true
+
+val hasArm32Aria2 = file("src/main/jniLibs/armeabi-v7a/libaria2c.so").isFile
 
 android {
     namespace = "com.ariaboost.app"
@@ -14,10 +41,35 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        ndk {
-            // Only the prebuilt arm64-v8a libaria2c.so is bundled in v1.0.
-            // Add armeabi-v7a / x86_64 binaries and enable splits.abi when packaging multi-ABI builds.
-            abiFilters += listOf("arm64-v8a")
+        if (!hasArm32Aria2) {
+            ndk {
+                // Only arm64-v8a libaria2c.so is currently bundled.
+                // Once armeabi-v7a/libaria2c.so is placed in src/main/jniLibs/armeabi-v7a/,
+                // splits.abi below automatically emits arm64-v8a, armeabi-v7a, and universal APKs.
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+    }
+
+    if (hasArm32Aria2) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a")
+                isUniversalApk = true
+            }
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -29,8 +81,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Sign release builds with debug key for local testing when no keystore is configured.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseSigning -> signingConfigs.getByName("release")
+                allowDebugSigning -> {
+                    logger.warn("WARNING: Signing release build with debug key because -PallowDebugSigning=true was set.")
+                    signingConfigs.getByName("debug")
+                }
+                else -> null
+            }
         }
         debug {
             applicationIdSuffix = ".debug"

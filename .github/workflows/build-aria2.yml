@@ -1,0 +1,231 @@
+name: Build Patched aria2 (arm64-v8a & armeabi-v7a)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/aria2-patches/**"
+      - ".github/workflows/build-aria2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-aria2:
+    name: Build libaria2c.so (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            arch: aarch64-linux-android
+            compiler_prefix: aarch64-linux-android
+            openssl_target: android-arm64
+            extra_cflags: ""
+          - abi: armeabi-v7a
+            arch: arm-linux-androideabi
+            compiler_prefix: armv7a-linux-androideabi
+            openssl_target: android-arm
+            extra_cflags: "-march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16"
+    env:
+      API: "26"
+      ABI: ${{ matrix.abi }}
+      ARCH: ${{ matrix.arch }}
+      COMPILER_PREFIX: ${{ matrix.compiler_prefix }}
+      OPENSSL_TARGET: ${{ matrix.openssl_target }}
+      EXTRA_CFLAGS: ${{ matrix.extra_cflags }}
+      ARIA2_VERSION: "1.37.0"
+      ZLIB_VERSION: "1.3.1"
+      EXPAT_VERSION: "2.6.4"
+      OPENSSL_VERSION: "3.0.15"
+      CARES_VERSION: "1.34.4"
+      LIBSSH2_VERSION: "1.11.1"
+      PREFIX: "/tmp/aria2-deps"
+      COMMON_LDFLAGS: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake autopoint libtool pkg-config gettext cmake ninja-build curl xz-utils patch
+
+      - name: Locate Android NDK toolchain
+        run: |
+          NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}}"
+          if [[ -z "$NDK_HOME" || ! -d "$NDK_HOME" ]]; then
+            echo "Android NDK not found in runner environment" >&2
+            exit 1
+          fi
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
+          echo "TOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
+          echo "CC=$TOOLCHAIN/bin/${COMPILER_PREFIX}${API}-clang" >> "$GITHUB_ENV"
+          echo "CXX=$TOOLCHAIN/bin/${COMPILER_PREFIX}${API}-clang++" >> "$GITHUB_ENV"
+          echo "AR=$TOOLCHAIN/bin/llvm-ar" >> "$GITHUB_ENV"
+          echo "RANLIB=$TOOLCHAIN/bin/llvm-ranlib" >> "$GITHUB_ENV"
+          echo "STRIP=$TOOLCHAIN/bin/llvm-strip" >> "$GITHUB_ENV"
+          echo "READELF=$TOOLCHAIN/bin/llvm-readelf" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN/bin" >> "$GITHUB_PATH"
+          echo "Using NDK at $NDK_HOME for $ABI"
+
+      - name: Build static zlib
+        run: |
+          mkdir -p /tmp/src "$PREFIX"
+          cd /tmp/src
+          curl -fsSL "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz" | tar xz
+          cd "zlib-${ZLIB_VERSION}"
+          CHOST="$ARCH" CFLAGS="-O2 -fPIC $EXTRA_CFLAGS" LDFLAGS="$COMMON_LDFLAGS" \
+            ./configure --prefix="$PREFIX" --static
+          make -j"$(nproc)"
+          make install
+
+      - name: Build static expat
+        run: |
+          cd /tmp/src
+          curl -fsSL "https://github.com/libexpat/libexpat/releases/download/R_${EXPAT_VERSION//./_}/expat-${EXPAT_VERSION}.tar.xz" | tar xJ
+          cd "expat-${EXPAT_VERSION}"
+          ./configure \
+            --host="$ARCH" \
+            --prefix="$PREFIX" \
+            --enable-static --disable-shared \
+            --without-docbook --without-tests --without-examples --without-xmlwf \
+            CFLAGS="-O2 -fPIC $EXTRA_CFLAGS" LDFLAGS="$COMMON_LDFLAGS"
+          make -j"$(nproc)"
+          make install
+
+      - name: Build static OpenSSL
+        run: |
+          cd /tmp/src
+          curl -fsSL "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz" | tar xz
+          cd "openssl-${OPENSSL_VERSION}"
+          ANDROID_NDK_ROOT="$NDK_HOME" \
+          ./Configure "$OPENSSL_TARGET" \
+            -D__ANDROID_API__="$API" \
+            --prefix="$PREFIX" \
+            --libdir=lib \
+            no-shared no-tests no-ui-console \
+            CFLAGS="-O2 -fPIC $EXTRA_CFLAGS" LDFLAGS="$COMMON_LDFLAGS"
+          make -j"$(nproc)" build_libs
+          make install_dev
+
+      - name: Build static c-ares
+        run: |
+          cd /tmp/src
+          curl -fsSL "https://github.com/c-ares/c-ares/releases/download/v${CARES_VERSION}/c-ares-${CARES_VERSION}.tar.gz" | tar xz
+          cd "c-ares-${CARES_VERSION}"
+          cmake -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$ABI" \
+            -DANDROID_PLATFORM="android-${API}" \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCARES_STATIC=ON -DCARES_SHARED=OFF -DCARES_BUILD_TESTS=OFF -DCARES_BUILD_TOOLS=OFF \
+            -DCMAKE_C_FLAGS="-O2 -fPIC $EXTRA_CFLAGS" \
+            -DCMAKE_SHARED_LINKER_FLAGS="$COMMON_LDFLAGS" \
+            -DCMAKE_EXE_LINKER_FLAGS="$COMMON_LDFLAGS"
+          cmake --build build -j"$(nproc)"
+          cmake --install build
+
+      - name: Build static libssh2
+        run: |
+          cd /tmp/src
+          curl -fsSL "https://github.com/libssh2/libssh2/releases/download/libssh2-${LIBSSH2_VERSION}/libssh2-${LIBSSH2_VERSION}.tar.gz" | tar xz
+          cd "libssh2-${LIBSSH2_VERSION}"
+          cmake -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$ABI" \
+            -DANDROID_PLATFORM="android-${API}" \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF \
+            -DCRYPTO_BACKEND=OpenSSL \
+            -DOPENSSL_ROOT_DIR="$PREFIX" \
+            -DCMAKE_C_FLAGS="-O2 -fPIC $EXTRA_CFLAGS" \
+            -DCMAKE_SHARED_LINKER_FLAGS="$COMMON_LDFLAGS" \
+            -DCMAKE_EXE_LINKER_FLAGS="$COMMON_LDFLAGS"
+          cmake --build build -j"$(nproc)"
+          cmake --install build
+
+      - name: Fetch, patch, and build aria2
+        run: |
+          PATCH_DIR="$GITHUB_WORKSPACE/scripts/aria2-patches"
+          cd /tmp/src
+          curl -fsSL "https://github.com/aria2/aria2/releases/download/release-${ARIA2_VERSION}/aria2-${ARIA2_VERSION}.tar.xz" | tar xJ
+          cd "aria2-${ARIA2_VERSION}"
+
+          for p in "$PATCH_DIR"/*.patch; do
+            echo "Applying $p"
+            patch -p1 < "$p"
+          done
+
+          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+          PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+          CPPFLAGS="-I$PREFIX/include" \
+          CFLAGS="-O2 -fPIE $EXTRA_CFLAGS" \
+          CXXFLAGS="-O2 -fPIE -std=c++14 $EXTRA_CFLAGS" \
+          LDFLAGS="-L$PREFIX/lib -fPIE -pie -static-libstdc++ $COMMON_LDFLAGS" \
+          ./configure \
+            --host="$ARCH" \
+            --prefix="$PREFIX" \
+            --disable-nls \
+            --disable-rpath \
+            --with-openssl \
+            --with-libz \
+            --with-libexpat \
+            --with-libcares \
+            --with-libssh2 \
+            --without-gnutls \
+            --without-libxml2 \
+            --without-sqlite3 \
+            --without-libgmp \
+            --without-libnettle \
+            --without-libgcrypt \
+            --without-tcmalloc \
+            --without-jemalloc \
+            --enable-static \
+            --disable-shared \
+            ac_cv_func_getaddrinfo=yes
+
+          make -j"$(nproc)"
+
+          OUT_DIR="$GITHUB_WORKSPACE/out/${ABI}"
+          mkdir -p "$OUT_DIR"
+          cp src/aria2c "$OUT_DIR/libaria2c.so"
+          "$STRIP" "$OUT_DIR/libaria2c.so"
+          sha256sum "$OUT_DIR/libaria2c.so" > "$OUT_DIR/libaria2c.so.sha256"
+
+      - name: Verify ELF LOAD alignment
+        run: |
+          BIN="$GITHUB_WORKSPACE/out/${ABI}/libaria2c.so"
+          echo "=== ELF Program Headers ($ABI) ==="
+          "$READELF" -l "$BIN"
+          echo "=== NEEDED Libraries ($ABI) ==="
+          "$READELF" -d "$BIN" | grep NEEDED || true
+          if [[ "$ABI" == "arm64-v8a" ]]; then
+            "$READELF" -lW "$BIN" | python3 -c '
+          import sys
+          loads = [line.split() for line in sys.stdin if line.strip().startswith("LOAD")]
+          assert loads, "No LOAD segments found"
+          bad = [l for l in loads if int(l[-1], 16) < 0x4000]
+          if bad:
+              print("ERROR: Found LOAD segment(s) with alignment < 0x4000:", file=sys.stderr)
+              for l in bad:
+                  print(" ", " ".join(l), file=sys.stderr)
+              sys.exit(1)
+          print(f"PASS: All {len(loads)} LOAD segments have >= 16 KB alignment.")
+          '
+          fi
+          ls -lh "$BIN"
+          cat "$GITHUB_WORKSPACE/out/${ABI}/libaria2c.so.sha256"
+
+      - name: Upload patched libaria2c.so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libaria2c-${{ matrix.abi }}
+          path: |
+            out/${{ matrix.abi }}/libaria2c.so
+            out/${{ matrix.abi }}/libaria2c.so.sha256

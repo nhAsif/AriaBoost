@@ -43,19 +43,55 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0"
 
+      - name: Decode release keystore (if configured)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build release APK and check size limit
         run: |
           chmod +x gradlew
           ./gradlew :app:checkApkSize
 
-      - name: Generate SHA-256 checksum
+      - name: Remove temporary keystore
+        if: always() && steps.keystore.outputs.configured == 'true'
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
+
+      - name: Generate SHA-256 checksums
         id: checksum
         run: |
-          APK_PATH="app/build/outputs/apk/release/app-release.apk"
-          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
-          echo "${SHA256}  app-release.apk" > "app/build/outputs/apk/release/app-release.apk.sha256"
-          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
-          echo "size=$(du -h "$APK_PATH" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          APK_DIR="app/build/outputs/apk/release"
+          shopt -s nullglob
+          APKS=("$APK_DIR"/*.apk)
+          if [[ ${#APKS[@]} -eq 0 ]]; then
+            echo "ERROR: No release APKs found in $APK_DIR" >&2
+            exit 1
+          fi
+          {
+            echo "### Artifacts"
+            for APK_PATH in "${APKS[@]}"; do
+              APK_NAME="$(basename "$APK_PATH")"
+              SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+              SIZE="$(du -h "$APK_PATH" | awk '{print $1}')"
+              echo "${SHA256}  ${APK_NAME}" > "${APK_PATH}.sha256"
+              echo "- **\`${APK_NAME}\`** (${SIZE}) — SHA-256: \`${SHA256}\`"
+            done
+          } > artifacts_section.md
 
       - name: Determine release tag
         id: meta
@@ -70,30 +106,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
-          SHA256: ${{ steps.checksum.outputs.sha256 }}
-          APK_SIZE: ${{ steps.checksum.outputs.size }}
+          SIGNED: ${{ steps.keystore.outputs.configured }}
         run: |
-          cat > release_notes.md <<EOF
-          AriaBoost ${TAG} built by GitHub Actions for Android 8.0+ (API 26), \`arm64-v8a\`.
-
-          ### Artifact
-          - **File:** \`app-release.apk\` (${APK_SIZE}, \`arm64-v8a\`)
-          - **SHA-256:** \`${SHA256}\`
-
-          ### Caveats
-          - Release builds currently use the debug signing config when no release keystore is configured in \`app/build.gradle.kts\`.
-          - The bundled upstream \`aria2\` 1.37.0 binary uses 4 KB ELF \`LOAD\` alignment (\`0x1000\`), not 16 KB (\`0x4000\`), and has known upstream 2026 advisories (CVE-2026-71832, CVE-2026-75421).
-          EOF
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
-              app/build/outputs/apk/release/app-release.apk \
-              app/build/outputs/apk/release/app-release.apk.sha256 \
-              --clobber
+          if [[ "$SIGNED" == "true" ]]; then
+            SIGNING_NOTE="Signed with the configured release keystore."
           else
-            gh release create "$TAG" \
-              app/build/outputs/apk/release/app-release.apk \
-              app/build/outputs/apk/release/app-release.apk.sha256 \
+            SIGNING_NOTE="Unsigned (\`*-unsigned.apk\`); configure \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, and \`ANDROID_KEY_PASSWORD\` repository secrets to publish signed APKs."
+          fi
+
+          {
+            echo "AriaBoost ${TAG} built by GitHub Actions for Android 8.0+ (API 26)."
+            echo
+            cat artifacts_section.md
+            echo
+            echo "- **Signing:** ${SIGNING_NOTE}"
+            echo
+            echo "### Engine Notes"
+            echo "- Run the **Build Patched aria2 (arm64-v8a & armeabi-v7a)** workflow to build 16 KB-aligned \`arm64-v8a\` and 32-bit \`armeabi-v7a\` \`libaria2c.so\` binaries patched for CVE-2026-71832 and CVE-2026-75421."
+            echo "- Once \`app/src/main/jniLibs/armeabi-v7a/libaria2c.so\` is present, \`app/build.gradle.kts\` automatically enables ABI splits to emit \`arm64-v8a\`, \`armeabi-v7a\`, and \`universal\` APKs."
+          } > release_notes.md
+
+          shopt -s nullglob
+          ASSETS=(app/build/outputs/apk/release/*.apk app/build/outputs/apk/release/*.sha256)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "AriaBoost ${TAG}" \
               --notes-file release_notes.md
           fi

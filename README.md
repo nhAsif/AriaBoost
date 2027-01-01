@@ -102,7 +102,7 @@ The project is split into 23 Gradle modules declared in `settings.gradle.kts`:
 ./gradlew :app:checkApkSize
 ```
 
-> Release builds in `app/build.gradle.kts` currently sign with the `debug` signing config for local testing when no release keystore is configured. Configure your own signing key before publishing.
+> Release builds in `app/build.gradle.kts` read signing credentials from `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` environment variables or a gitignored `keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). When no release keystore is configured, Gradle builds an unsigned release APK (`app-release-unsigned.apk`) unless you explicitly pass `-PallowDebugSigning=true`.
 
 ### Building in Termux (`aarch64`)
 
@@ -139,8 +139,9 @@ Drop the `-Pandroid.aapt2FromMavenOverride=...` flag on `x86_64` desktop hosts.
 - **System libraries:** `libm.so`, `libdl.so`, `libc.so`
 - **Statically linked:** `zlib/1.3`, `expat/2.5.0`, `OpenSSL/1.1.1w`, `c-ares/1.21.0`, `libssh2/1.11.0`
 - **Packaging:** `useLegacyPackaging = true` is set in `app/build.gradle.kts` so Android extracts `libaria2c.so` into `nativeLibraryDir` where it can be executed.
-- **16 KB page-size alignment:** This November 2023 upstream binary uses `0x1000` (4 KB) ELF `LOAD` alignment instead of `0x4000` (16 KB). Recompile `aria2` with NDK r30 and 16 KB alignment flags before publishing to Google Play (from Feb 2027) or targeting 16 KB page-size devices.
-- **Known advisories:** Upstream `aria2` 1.37.0 has known unpatched 2026 advisories (CVE-2026-71832, CVE-2026-75421). Replace the bundled binary with a patched build before public release.
+- **16 KB page-size alignment:** This November 2023 upstream binary uses `0x1000` (4 KB) ELF `LOAD` alignment instead of `0x4000` (16 KB). Run the [Build Patched aria2 (arm64-v8a & armeabi-v7a)](.github/workflows/build-aria2.yml) GitHub Actions workflow to compile 16 KB-aligned `arm64-v8a` and 32-bit `armeabi-v7a` replacements (verified for `0x4000` alignment on `arm64-v8a`).
+- **Known advisories:** Upstream `aria2` 1.37.0 has known unpatched 2026 advisories (CVE-2026-71832, CVE-2026-75421). Upstream patches are vendored in `scripts/aria2-patches/` and applied automatically by `.github/workflows/build-aria2.yml`.
+- **Multi-ABI / universal APKs:** Place the built `armeabi-v7a/libaria2c.so` into `app/src/main/jniLibs/armeabi-v7a/`. `app/build.gradle.kts` automatically detects it and enables `splits.abi` to emit `arm64-v8a`, `armeabi-v7a`, and `universal` APKs.
 
 ## Licenses
 
