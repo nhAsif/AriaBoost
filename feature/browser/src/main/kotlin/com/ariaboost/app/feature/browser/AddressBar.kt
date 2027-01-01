@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,7 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +47,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ariaboost.app.common.ui.R as UiR
@@ -188,26 +191,38 @@ fun BrowserAddressBar(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (state.isAddressBarFocused) {
-                        val tfv = TextFieldValue(
-                            text = state.urlInput,
-                            selection = if (settings.browserDontSelectUrlOnClick) {
+                        val textFieldState = rememberTextFieldState(
+                            initialText = state.urlInput,
+                            initialSelection = if (settings.browserDontSelectUrlOnClick) {
                                 TextRange(state.urlInput.length)
                             } else {
                                 TextRange(0, state.urlInput.length)
                             },
                         )
+                        val latestUrlInput by rememberUpdatedState(state.urlInput)
+                        val latestOnUrlInputChange by rememberUpdatedState(onUrlInputChange)
+                        LaunchedEffect(textFieldState) {
+                            snapshotFlow { textFieldState.text.toString() }
+                                .collect { text ->
+                                    if (text != latestUrlInput) {
+                                        latestOnUrlInputChange(text)
+                                    }
+                                }
+                        }
+                        LaunchedEffect(state.urlInput) {
+                            if (textFieldState.text.toString() != state.urlInput) {
+                                textFieldState.setTextAndPlaceCursorAtEnd(state.urlInput)
+                            }
+                        }
                         BasicTextField(
-                            value = tfv,
-                            onValueChange = { onUrlInputChange(it.text) },
-                            singleLine = true,
+                            state = textFieldState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(
-                                onGo = { onSubmitUrl(state.urlInput) },
-                            ),
+                            onKeyboardAction = { onSubmitUrl(textFieldState.text.toString()) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester),
