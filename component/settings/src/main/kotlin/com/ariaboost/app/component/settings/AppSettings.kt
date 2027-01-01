@@ -344,7 +344,7 @@ data class AppSettings(
     val browserRequestDesktopPersist: Boolean = false,
     val browserSimpleHomepage: Boolean = false,
     val browserHomeUrl: String = "about:blank",
-    val browserSearchEngineUrl: String = "https://duckduckgo.com/?q=%s",
+    val browserSearchEngineUrl: String = "https://www.google.com/search?q=%s",
     val browserDarkMode: BrowserDarkMode = BrowserDarkMode.FOLLOW_THEME,
     val browserDisableDarkModePreviewDialog: Boolean = false,
     val browserSwapDrawers: Boolean = false,

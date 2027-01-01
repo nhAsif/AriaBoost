@@ -12,6 +12,7 @@ import com.ariaboost.app.component.browser.BrowserWebViewClient
 import com.ariaboost.app.component.browser.HistoryStackItem
 import com.ariaboost.app.component.browser.InMemoryTabPersistenceStore
 import com.ariaboost.app.component.browser.RoomTabPersistenceStore
+import com.ariaboost.app.component.browser.SearchEngineId
 import com.ariaboost.app.component.browser.TabManager
 import com.ariaboost.app.component.browser.TabUndoToken
 import com.ariaboost.app.component.browser.UrlFormatter
@@ -212,8 +213,19 @@ class BrowserViewModel(
         }
     }
 
+    private fun activeSearchTemplate(): String {
+        val s = _settings.value
+        val engineId = if (isIncognito) s.browserSearchEngineIncognito else s.browserSearchEngineNormal
+        val engine = SearchEngineId.fromId(engineId)
+        return if (engine == SearchEngineId.CUSTOM) {
+            s.browserCustomSearchTemplate.trim().ifBlank { SearchEngineId.GOOGLE.queryUrlTemplate }
+        } else {
+            engine.queryUrlTemplate
+        }
+    }
+
     fun loadUrlInActiveTab(rawInput: String) {
-        val url = UrlFormatter.normalizeInput(rawInput, _settings.value.browserSearchEngineUrl)
+        val url = UrlFormatter.normalizeInput(rawInput, activeSearchTemplate())
         val active = tabManager.activeTab ?: return
         if (handleExternalOrAppMapping(url)) return
         val wv = webViewPool.getIfLive(active.id)
@@ -229,7 +241,7 @@ class BrowserViewModel(
 
     fun openUrlInNewTab(url: String, select: Boolean = !_settings.value.browserOpenNewTabsBackground) {
         viewModelScope.launch {
-            val normalized = UrlFormatter.normalizeInput(url, _settings.value.browserSearchEngineUrl)
+            val normalized = UrlFormatter.normalizeInput(url, activeSearchTemplate())
             val created = tabManager.createTab(url = normalized, select = select, isIncognito = isIncognito)
             webViewPool.getIfLive(created.id)?.loadUrl(normalized)
         }

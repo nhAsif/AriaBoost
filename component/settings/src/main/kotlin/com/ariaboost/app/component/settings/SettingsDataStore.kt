@@ -453,7 +453,7 @@ class SettingsDataStore(private val context: Context) {
         browserRequestDesktopPersist = prefs[Keys.BROWSER_REQ_DESKTOP_PERSIST] ?: false,
         browserSimpleHomepage = prefs[Keys.BROWSER_SIMPLE_HOMEPAGE] ?: false,
         browserHomeUrl = prefs[Keys.BROWSER_HOME_URL] ?: "about:blank",
-        browserSearchEngineUrl = prefs[Keys.BROWSER_SEARCH_ENGINE_URL] ?: "https://duckduckgo.com/?q=%s",
+        browserSearchEngineUrl = prefs[Keys.BROWSER_SEARCH_ENGINE_URL] ?: "https://www.google.com/search?q=%s",
         browserDarkMode = BrowserDarkMode.fromCode(prefs[Keys.BROWSER_DARK_MODE] ?: 0),
         browserDisableDarkModePreviewDialog = prefs[Keys.BROWSER_DISABLE_DARK_PREVIEW] ?: false,
         browserSwapDrawers = prefs[Keys.BROWSER_SWAP_DRAWERS] ?: false,
