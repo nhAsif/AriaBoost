@@ -58,6 +58,15 @@ fun BrowserMenuSheet(
     onOpenBrowserSettings: () -> Unit,
     onOpenInExternalApp: () -> Unit,
     onReturnToDownloads: () -> Unit,
+    isCurrentPageBookmarked: Boolean = false,
+    onToggleBookmarkCurrent: () -> Unit = {},
+    onBookmarkAllTabs: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenArchive: () -> Unit = {},
+    onSavePageOffline: () -> Unit = {},
+    onOpenReaderMode: () -> Unit = {},
+    onAddCurrentToShortcuts: () -> Unit = {},
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * (settings.browserMenuHeightPercent.coerceIn(30, 95) / 100f)).dp
     val active = state.activeTab
@@ -127,6 +136,16 @@ fun BrowserMenuSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
 
             MenuActionRow("Find in page") { onDismiss(); onFindInPage() }
+            MenuActionRow(if (isCurrentPageBookmarked) "Remove bookmark" else "Bookmark this page") {
+                onDismiss(); onToggleBookmarkCurrent()
+            }
+            MenuActionRow("Bookmark all tabs") { onDismiss(); onBookmarkAllTabs() }
+            MenuActionRow("Bookmarks") { onDismiss(); onOpenBookmarks() }
+            MenuActionRow("History") { onDismiss(); onOpenHistory() }
+            MenuActionRow("Saved pages (Archive)") { onDismiss(); onOpenArchive() }
+            MenuActionRow("Save page offline") { onDismiss(); onSavePageOffline() }
+            MenuActionRow("Reader mode") { onDismiss(); onOpenReaderMode() }
+            MenuActionRow("Add to start page shortcuts") { onDismiss(); onAddCurrentToShortcuts() }
             MenuActionRow("URL stack (back/forward history)") { onDismiss(); onOpenUrlStack() }
             MenuActionRow("Open current page in preview sheet") { onDismiss(); onOpenPreviewCurrent() }
             MenuActionRow("Open in external app") { onDismiss(); onOpenInExternalApp() }
