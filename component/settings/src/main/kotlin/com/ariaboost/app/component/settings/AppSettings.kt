@@ -400,6 +400,25 @@ data class AppSettings(
     val browserLauncherNormalEnabled: Boolean = false,
     val browserLauncherIncognitoEnabled: Boolean = false,
     val browserUrlHandlerEnabled: Boolean = false,
+    // Phase 7: Start Page, Search, Bookmarks (preference_bookmarks.xml), News & Archive
+    val browserBookmarkShowFoldersFirst: Boolean = false,
+    val browserExcludeBookmarkSuggestions: Boolean = false,
+    val browserAllowBookmarkletSuggestions: Boolean = true,
+    val browserBookmarkItemWidthDp: Int = 180,
+    val browserSearchEngineNormal: String = "google",
+    val browserSearchEngineIncognito: String = "duckduckgo",
+    val browserCustomSearchTemplate: String = "",
+    val browserSuggestionProviderNormal: String = "google",
+    val browserSuggestionProviderIncognito: String = "none",
+    val browserReverseImageNormal: String = "google_lens",
+    val browserReverseImageIncognito: String = "yandex_images",
+    val browserNewsFeedEnabled: Boolean = false,
+    val browserNewsProvider: String = "google",
+    val browserNewsLanguage: String = "en",
+    val browserNewsCountry: String = "US",
+    val browserNewsCacheMinutes: Int = 15,
+    val browserArchiveUseTitleFilename: Boolean = true,
+    val browserHistoryResultLimit: Int = 200,
 ) {
     fun resolveUserAgent(): String = when (defaultUserAgentPreset) {
         UserAgentPreset.CUSTOM -> customUserAgent.trim()

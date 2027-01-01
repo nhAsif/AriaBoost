@@ -44,5 +44,10 @@ object SettingsRegistry {
         SettingsRegistryEntry("download_subtitles_videos_folder", "Download subtitles in video folder", "Save subtitles alongside videos", "Storage", listOf("subtitles", "folder", "video")),
         SettingsRegistryEntry("hide_vpn_message", "Hide VPN offer", "Hide VPN offer message when disconnected", "General", listOf("vpn", "banner", "message")),
         SettingsRegistryEntry("open_browser_home_back_lp", "Open browser on home back long-press", "Long-press back on home screen to open browser", "Browser", listOf("back", "shortcut", "browser")),
+        SettingsRegistryEntry("bookmark_show_folders_first", "Show bookmark folders first", "Display folders above bookmarks in lists and drawer", "Bookmarks", listOf("bookmarks", "folders", "sort")),
+        SettingsRegistryEntry("exclude_bookmark_search_sug", "Exclude bookmarks from suggestions", "Hide saved bookmarks in address bar search suggestions", "Bookmarks", listOf("bookmarks", "search", "suggestions")),
+        SettingsRegistryEntry("allow_bookmarklet_search_sug", "Allow bookmarklets in suggestions", "Include javascript: bookmarklets in search suggestions", "Bookmarks", listOf("bookmarklets", "javascript", "suggestions")),
+        SettingsRegistryEntry("browser_search_engines", "Search engines (Normal / Incognito)", "Configure separate search, suggestion, and reverse image engines", "Browser", listOf("search", "google", "duckduckgo", "lens", "incognito")),
+        SettingsRegistryEntry("browser_news_feed", "Start page news feed", "Enable optional Google or Bing News RSS feed with caching", "Browser", listOf("news", "rss", "start page")),
     )
 }

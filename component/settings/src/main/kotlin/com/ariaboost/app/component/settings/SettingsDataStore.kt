@@ -248,6 +248,25 @@ class SettingsDataStore(private val context: Context) {
         val BROWSER_LAUNCHER_NORMAL = booleanPreferencesKey("browser_launcher_normal_enabled")
         val BROWSER_LAUNCHER_INCOGNITO = booleanPreferencesKey("browser_launcher_incognito_enabled")
         val BROWSER_URL_HANDLER = booleanPreferencesKey("browser_url_handler_enabled")
+        // Phase 7: Start Page, Search, Bookmarks (preference_bookmarks.xml), News & Archive
+        val BROWSER_BOOKMARK_FOLDERS_FIRST = booleanPreferencesKey("bookmark_show_folders_first")
+        val BROWSER_EXCLUDE_BOOKMARK_SUG = booleanPreferencesKey("exclude_bookmark_search_sug")
+        val BROWSER_ALLOW_BOOKMARKLET_SUG = booleanPreferencesKey("allow_bookmarklet_search_sug")
+        val BROWSER_BOOKMARK_ITEM_WIDTH = intPreferencesKey("bm_item_width")
+        val BROWSER_SEARCH_ENGINE_NORMAL = stringPreferencesKey("browser_search_engine_normal")
+        val BROWSER_SEARCH_ENGINE_INCOGNITO = stringPreferencesKey("browser_search_engine_incognito")
+        val BROWSER_CUSTOM_SEARCH_TEMPLATE = stringPreferencesKey("browser_custom_search_template")
+        val BROWSER_SUG_PROVIDER_NORMAL = stringPreferencesKey("browser_suggestion_provider_normal")
+        val BROWSER_SUG_PROVIDER_INCOGNITO = stringPreferencesKey("browser_suggestion_provider_incognito")
+        val BROWSER_REVERSE_IMG_NORMAL = stringPreferencesKey("browser_reverse_image_normal")
+        val BROWSER_REVERSE_IMG_INCOGNITO = stringPreferencesKey("browser_reverse_image_incognito")
+        val BROWSER_NEWS_FEED_ENABLED = booleanPreferencesKey("browser_news_feed_enabled")
+        val BROWSER_NEWS_PROVIDER = stringPreferencesKey("browser_news_provider")
+        val BROWSER_NEWS_LANGUAGE = stringPreferencesKey("browser_news_language")
+        val BROWSER_NEWS_COUNTRY = stringPreferencesKey("browser_news_country")
+        val BROWSER_NEWS_CACHE_MIN = intPreferencesKey("browser_news_cache_minutes")
+        val BROWSER_ARCHIVE_USE_TITLE = booleanPreferencesKey("browser_archive_use_title")
+        val BROWSER_HISTORY_LIMIT = intPreferencesKey("browser_history_limit")
     }
 
     private fun readSettings(prefs: Preferences): AppSettings = AppSettings(
@@ -490,6 +509,24 @@ class SettingsDataStore(private val context: Context) {
         browserLauncherNormalEnabled = prefs[Keys.BROWSER_LAUNCHER_NORMAL] ?: false,
         browserLauncherIncognitoEnabled = prefs[Keys.BROWSER_LAUNCHER_INCOGNITO] ?: false,
         browserUrlHandlerEnabled = prefs[Keys.BROWSER_URL_HANDLER] ?: false,
+        browserBookmarkShowFoldersFirst = prefs[Keys.BROWSER_BOOKMARK_FOLDERS_FIRST] ?: false,
+        browserExcludeBookmarkSuggestions = prefs[Keys.BROWSER_EXCLUDE_BOOKMARK_SUG] ?: false,
+        browserAllowBookmarkletSuggestions = prefs[Keys.BROWSER_ALLOW_BOOKMARKLET_SUG] ?: true,
+        browserBookmarkItemWidthDp = (prefs[Keys.BROWSER_BOOKMARK_ITEM_WIDTH] ?: 180).coerceIn(100, 480),
+        browserSearchEngineNormal = prefs[Keys.BROWSER_SEARCH_ENGINE_NORMAL] ?: "google",
+        browserSearchEngineIncognito = prefs[Keys.BROWSER_SEARCH_ENGINE_INCOGNITO] ?: "duckduckgo",
+        browserCustomSearchTemplate = prefs[Keys.BROWSER_CUSTOM_SEARCH_TEMPLATE] ?: "",
+        browserSuggestionProviderNormal = prefs[Keys.BROWSER_SUG_PROVIDER_NORMAL] ?: "google",
+        browserSuggestionProviderIncognito = prefs[Keys.BROWSER_SUG_PROVIDER_INCOGNITO] ?: "none",
+        browserReverseImageNormal = prefs[Keys.BROWSER_REVERSE_IMG_NORMAL] ?: "google_lens",
+        browserReverseImageIncognito = prefs[Keys.BROWSER_REVERSE_IMG_INCOGNITO] ?: "yandex_images",
+        browserNewsFeedEnabled = prefs[Keys.BROWSER_NEWS_FEED_ENABLED] ?: false,
+        browserNewsProvider = prefs[Keys.BROWSER_NEWS_PROVIDER] ?: "google",
+        browserNewsLanguage = prefs[Keys.BROWSER_NEWS_LANGUAGE] ?: "en",
+        browserNewsCountry = prefs[Keys.BROWSER_NEWS_COUNTRY] ?: "US",
+        browserNewsCacheMinutes = (prefs[Keys.BROWSER_NEWS_CACHE_MIN] ?: 15).coerceIn(1, 720),
+        browserArchiveUseTitleFilename = prefs[Keys.BROWSER_ARCHIVE_USE_TITLE] ?: true,
+        browserHistoryResultLimit = (prefs[Keys.BROWSER_HISTORY_LIMIT] ?: 200).coerceIn(20, 2000),
     )
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map(::readSettings)
@@ -740,6 +777,24 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.BROWSER_LAUNCHER_NORMAL] = next.browserLauncherNormalEnabled
             prefs[Keys.BROWSER_LAUNCHER_INCOGNITO] = next.browserLauncherIncognitoEnabled
             prefs[Keys.BROWSER_URL_HANDLER] = next.browserUrlHandlerEnabled
+            prefs[Keys.BROWSER_BOOKMARK_FOLDERS_FIRST] = next.browserBookmarkShowFoldersFirst
+            prefs[Keys.BROWSER_EXCLUDE_BOOKMARK_SUG] = next.browserExcludeBookmarkSuggestions
+            prefs[Keys.BROWSER_ALLOW_BOOKMARKLET_SUG] = next.browserAllowBookmarkletSuggestions
+            prefs[Keys.BROWSER_BOOKMARK_ITEM_WIDTH] = next.browserBookmarkItemWidthDp.coerceIn(100, 480)
+            prefs[Keys.BROWSER_SEARCH_ENGINE_NORMAL] = next.browserSearchEngineNormal
+            prefs[Keys.BROWSER_SEARCH_ENGINE_INCOGNITO] = next.browserSearchEngineIncognito
+            prefs[Keys.BROWSER_CUSTOM_SEARCH_TEMPLATE] = next.browserCustomSearchTemplate
+            prefs[Keys.BROWSER_SUG_PROVIDER_NORMAL] = next.browserSuggestionProviderNormal
+            prefs[Keys.BROWSER_SUG_PROVIDER_INCOGNITO] = next.browserSuggestionProviderIncognito
+            prefs[Keys.BROWSER_REVERSE_IMG_NORMAL] = next.browserReverseImageNormal
+            prefs[Keys.BROWSER_REVERSE_IMG_INCOGNITO] = next.browserReverseImageIncognito
+            prefs[Keys.BROWSER_NEWS_FEED_ENABLED] = next.browserNewsFeedEnabled
+            prefs[Keys.BROWSER_NEWS_PROVIDER] = next.browserNewsProvider
+            prefs[Keys.BROWSER_NEWS_LANGUAGE] = next.browserNewsLanguage
+            prefs[Keys.BROWSER_NEWS_COUNTRY] = next.browserNewsCountry
+            prefs[Keys.BROWSER_NEWS_CACHE_MIN] = next.browserNewsCacheMinutes.coerceIn(1, 720)
+            prefs[Keys.BROWSER_ARCHIVE_USE_TITLE] = next.browserArchiveUseTitleFilename
+            prefs[Keys.BROWSER_HISTORY_LIMIT] = next.browserHistoryResultLimit.coerceIn(20, 2000)
         }
     }
 }
