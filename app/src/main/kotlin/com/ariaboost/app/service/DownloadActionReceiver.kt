@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.ariaboost.app.component.system.DownloadNotificationHelper
+import com.ariaboost.app.component.system.EngineHostCoordinator
 import com.ariaboost.app.integration.downloadengine.DownloadRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +26,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
                     DownloadNotificationHelper.ACTION_EXIT_APP -> {
                         repo.pauseAllActive()
                         repo.engineManager.saveSessionSafe()
-                        appContext.stopService(Intent(appContext, DownloadForegroundService::class.java))
-                        DownloadNotificationHelper.cancelProgressNotification(appContext)
+                        EngineHostCoordinator.stopHost(appContext)
                         if (repo.settings.value.closeAppOnExitClick && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             val am = appContext.getSystemService(ActivityManager::class.java)
                             am?.appTasks?.forEach { runCatching { it.finishAndRemoveTask() } }

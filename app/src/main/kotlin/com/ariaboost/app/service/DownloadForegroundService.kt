@@ -42,10 +42,12 @@ class DownloadForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val repo = repositoryProvider?.invoke(applicationContext)
         val initialSettings = repo?.settings?.value ?: com.ariaboost.app.component.settings.AppSettings()
+        val initialTasks = repo?.tasks?.value.orEmpty()
+        val initialSpeed = repo?.globalStat?.value?.downloadSpeedBytesPerSec ?: 0L
         val initialNotif = DownloadNotificationHelper.buildProgressNotification(
             this,
-            repo?.tasks?.value.orEmpty().map(DownloadTask::toNotificationSummary),
-            repo?.globalStat?.value?.downloadSpeedBytesPerSec ?: 0L,
+            initialTasks.map(DownloadTask::toNotificationSummary),
+            initialSpeed,
             initialSettings,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -58,9 +60,19 @@ class DownloadForegroundService : Service() {
             startForeground(DownloadNotificationHelper.NOTIFICATION_ID_PROGRESS, initialNotif)
         }
 
-        if (monitorJob == null && repo != null) {
+        if (repo != null) {
+            powerGuard?.updateLocks(
+                activeDownloads = true,
+                acquireWakeLock = initialSettings.acquireWakeLock,
+                acquireWifiLock = initialSettings.acquireWifiLock,
+                batteryStopPercent = initialSettings.batteryStopPercent,
+            )
+        }
+
+        if (monitorJob?.isActive != true && repo != null) {
             monitorJob = serviceScope.launch {
                 var idleCycles = 0
+                var sawWork = false
                 while (isActive) {
                     val tasks = repo.tasks.value
                     val speed = repo.globalStat.value.downloadSpeedBytesPerSec
@@ -73,6 +85,7 @@ class DownloadForegroundService : Service() {
                         batteryStopPercent = s.batteryStopPercent,
                     )
                     if (hasWork) {
+                        sawWork = true
                         idleCycles = 0
                         val summaries = tasks.map(DownloadTask::toNotificationSummary)
                         DownloadNotificationHelper.updateProgressNotification(
@@ -82,16 +95,19 @@ class DownloadForegroundService : Service() {
                             s,
                         )
                         overlayController?.update(summaries, speed, s)
+                        delay(1_500L)
                     } else {
                         overlayController?.hide()
                         idleCycles++
-                        if (idleCycles >= 3) {
+                        val maxIdleCycles = if (sawWork) 4 else 8
+                        if (idleCycles >= maxIdleCycles) {
                             repo.engineManager.saveSessionSafe()
+                            stopForeground(STOP_FOREGROUND_REMOVE)
                             stopSelf()
                             break
                         }
+                        delay(1_500L)
                     }
-                    delay(3_000L)
                 }
             }
         }

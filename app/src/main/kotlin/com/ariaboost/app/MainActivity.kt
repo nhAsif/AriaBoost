@@ -142,6 +142,9 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.isActivityVisible = true
         app.repository.setUiVisible(true)
+        if (app.repository.tasks.value.any { it.isInProgress }) {
+            com.ariaboost.app.component.system.EngineHostCoordinator.startHost(this, isAppVisible = true)
+        }
         downloadsViewModel.checkClipboardIfEnabled()
     }
 

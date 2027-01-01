@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 class AppContainer(
     private val context: Context,
     private val appScope: CoroutineScope,
+    private val isAppVisibleProvider: () -> Boolean = { false },
 ) {
     val engineManager: Aria2ProcessManager = Aria2ProcessManager(context)
     val settingsStore: SettingsDataStore = SettingsDataStore(context)
@@ -105,7 +106,12 @@ class AppContainer(
             }
         }
         repository.onQueueActivityChanged = { active ->
-            if (!active) {
+            if (active) {
+                EngineHostCoordinator.startHost(
+                    context = context,
+                    isAppVisible = isAppVisibleProvider(),
+                )
+            } else {
                 val s = repository.settings.value
                 val decision = AutomationRunner.decideAllDone(
                     settings = s,

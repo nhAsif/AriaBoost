@@ -19,41 +19,60 @@ object EngineHostCoordinator {
     var transferJobServiceClass: Class<out JobService>? = null
 
     fun startHost(context: Context, isAppVisible: Boolean, estimatedBytes: Long = 0L) {
+        val serviceClass = foregroundServiceClass
+        if (serviceClass != null && isAppVisible) {
+            val intent = Intent(context, serviceClass)
+            val started = runCatching {
+                ContextCompat.startForegroundService(context, intent)
+            }.isSuccess
+            if (started) return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val jobService = transferJobServiceClass
+            if (jobService != null && isAppVisible) {
+                val scheduler = context.getSystemService(JobScheduler::class.java)
+                if (scheduler != null && scheduler.getPendingJob(JOB_ID) == null) {
+                    val networkReq = NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .build()
+                    val builder = JobInfo.Builder(JOB_ID, ComponentName(context, jobService))
+                        .setUserInitiated(true)
+                        .setRequiredNetwork(networkReq)
+                    if (estimatedBytes > 0L) {
+                        builder.setEstimatedNetworkBytes(estimatedBytes, JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
+                    }
+                    val scheduled = runCatching {
+                        scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    if (scheduled) return
+                }
+            }
             if (!isAppVisible) {
                 DownloadNotificationHelper.showPausedBySystemNotification(context)
-                return
             }
-            val jobService = transferJobServiceClass ?: return
-            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
-            val existing = scheduler.getPendingJob(JOB_ID)
-            if (existing != null) return
-            val networkReq = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            val builder = JobInfo.Builder(JOB_ID, ComponentName(context, jobService))
-                .setUserInitiated(true)
-                .setRequiredNetwork(networkReq)
-            if (estimatedBytes > 0L) {
-                builder.setEstimatedNetworkBytes(estimatedBytes, JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
-            }
-            runCatching { scheduler.schedule(builder.build()) }
-        } else {
-            val serviceClass = foregroundServiceClass ?: return
+            return
+        }
+
+        if (serviceClass != null) {
             val intent = Intent(context, serviceClass)
-            runCatching { ContextCompat.startForegroundService(context, intent) }
+            val started = runCatching {
+                ContextCompat.startForegroundService(context, intent)
+            }.isSuccess
+            if (!started && !isAppVisible) {
+                DownloadNotificationHelper.showPausedBySystemNotification(context)
+            }
         }
     }
 
     fun stopHost(context: Context) {
+        val serviceClass = foregroundServiceClass
+        if (serviceClass != null) {
+            runCatching { context.stopService(Intent(context, serviceClass)) }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             scheduler?.cancel(JOB_ID)
-        } else {
-            val serviceClass = foregroundServiceClass
-            if (serviceClass != null) {
-                runCatching { context.stopService(Intent(context, serviceClass)) }
-            }
         }
         DownloadNotificationHelper.cancelProgressNotification(context)
     }

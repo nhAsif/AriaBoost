@@ -25,6 +25,6 @@ class AriaBoostApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this, appScope).also { it.initialize() }
+        container = AppContainer(this, appScope, isAppVisibleProvider = { isActivityVisible }).also { it.initialize() }
     }
 }
