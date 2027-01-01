@@ -104,6 +104,23 @@ class MainActivity : ComponentActivity() {
                     onEnqueueBatch = { config, template ->
                         app.container.enqueueBatch(config, template)
                     },
+                    sdkAppsFlow = app.container.sdkAccessStore.records,
+                    onSdkToggleAppEnabled = { pkg, enabled ->
+                        app.container.sdkAccessStore.setAppEnabled(pkg, enabled)
+                    },
+                    onSdkTogglePermission = { pkg, perm, granted ->
+                        app.container.sdkAccessStore.setPermission(pkg, perm, granted)
+                    },
+                    onSdkRemoveApp = { pkg ->
+                        app.container.sdkAccessStore.removeRecord(pkg)
+                    },
+                    onSdkReauthorizeApp = { pkg ->
+                        val sha = app.container.sdkAccessStore.computeSigningSha256(pkg)
+                        if (sha.isNotBlank()) app.container.sdkAccessStore.reauthorizeSignature(pkg, sha)
+                    },
+                    onOpenTileSettings = {
+                        startActivity(Intent(this@MainActivity, com.ariaboost.app.tiles.TileSettingsActivity::class.java))
+                    },
                 )
             }
         }

@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":component:browser"))
     implementation(project(":component:adblock"))
     implementation(project(":component:userscript"))
+    implementation(project(":component:sdk"))
     implementation(project(":integration:download-engine"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))

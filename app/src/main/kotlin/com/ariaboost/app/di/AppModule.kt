@@ -15,8 +15,13 @@ import com.ariaboost.app.component.scheduler.OldLinksCleanupWorker
 import com.ariaboost.app.component.scheduler.SchedulerAlarmManager
 import com.ariaboost.app.component.scheduler.SchedulerReceiver
 import com.ariaboost.app.component.scheduler.WifiToggleHelper
+import com.ariaboost.app.component.sdk.DownloaderSdkDelegate
+import com.ariaboost.app.component.sdk.DownloaderSdkService
+import com.ariaboost.app.component.sdk.SdkAccessStore
+import com.ariaboost.app.component.sdk.SdkDownloadSummary
 import com.ariaboost.app.component.settings.SettingsDataStore
 import com.ariaboost.app.component.system.AlertFeedbackHelper
+import com.ariaboost.app.component.system.DiagnosticsLogger
 import com.ariaboost.app.component.system.DownloadFeedbackEvent
 import com.ariaboost.app.component.system.DownloadNotificationHelper
 import com.ariaboost.app.component.system.EngineHostCoordinator
@@ -36,6 +41,7 @@ class AppContainer(
     val engineManager: Aria2ProcessManager = Aria2ProcessManager(context)
     val settingsStore: SettingsDataStore = SettingsDataStore(context)
     val cloudAuthStore: CloudAuthStore = CloudAuthStore(context)
+    val sdkAccessStore: SdkAccessStore = SdkAccessStore(context)
     val databaseDao = DownloadDatabase.getDao(context)
     val scheduleConfigDao = DownloadDatabase.getScheduleConfigDao(context)
     val repository: DownloadRepository = DownloadRepository(
@@ -124,7 +130,66 @@ class AppContainer(
         }
         appScope.launch {
             val s = repository.settings.value
+            DiagnosticsLogger.enabled = s.phase12.diagnosticsEnabled
             OldLinksCleanupWorker.schedule(context, s.autoDeleteOldLinksDays, s.autoDeleteOldLinksOnlyFinished)
+        }
+        sdkAccessStore.onAppRevoked = { pkg ->
+            DownloaderSdkService.activeInstance?.revokeForPackage(pkg)
+        }
+        DownloaderSdkService.accessStoreProvider = { sdkAccessStore }
+        DownloaderSdkService.delegateProvider = {
+            object : DownloaderSdkDelegate {
+                override fun isMasterEnabled(): Boolean = repository.settings.value.phase12.sdkAllowOtherApps
+
+                override fun addDownload(
+                    callerPackage: String,
+                    url: String,
+                    fileName: String,
+                    overwrite: Boolean,
+                    useCredentials: Boolean,
+                ): Result<String> = kotlinx.coroutines.runBlocking {
+                    repository.addDownload(AddDownloadRequest(url = url, fileName = fileName))
+                }
+
+                override fun pauseDownload(callerPackage: String, id: String, allowAll: Boolean): Boolean =
+                    kotlinx.coroutines.runBlocking {
+                        if (repository.tasks.value.none { it.id == id }) return@runBlocking false
+                        repository.pauseTask(id)
+                        true
+                    }
+
+                override fun resumeDownload(callerPackage: String, id: String, allowAll: Boolean): Boolean =
+                    kotlinx.coroutines.runBlocking {
+                        if (repository.tasks.value.none { it.id == id }) return@runBlocking false
+                        repository.resumeTask(id)
+                        true
+                    }
+
+                override fun removeDownload(callerPackage: String, id: String, deleteFiles: Boolean, allowAll: Boolean): Boolean =
+                    kotlinx.coroutines.runBlocking {
+                        if (repository.tasks.value.none { it.id == id }) return@runBlocking false
+                        repository.removeTask(id, deleteFiles = deleteFiles)
+                        true
+                    }
+
+                override fun listDownloads(callerPackage: String, allowAll: Boolean): List<SdkDownloadSummary> =
+                    repository.tasks.value.map { t ->
+                        SdkDownloadSummary(
+                            id = t.id,
+                            url = t.url,
+                            fileName = t.fileName,
+                            status = t.status.name,
+                            completedBytes = t.completedBytes,
+                            totalBytes = t.totalBytes,
+                            speedBytesPerSec = t.downloadSpeed,
+                        )
+                    }
+
+                override fun resolveOpenUri(callerPackage: String, id: String, allowAll: Boolean): android.net.Uri? {
+                    val task = repository.tasks.value.firstOrNull { it.id == id } ?: return null
+                    return task.safTreeUri?.let(android.net.Uri::parse)
+                }
+            }
         }
         networkMonitor.register()
     }

@@ -95,6 +95,12 @@ fun AriaBoostRoot(
     scheduleConfigFlow: Flow<ScheduleConfigEntity?> = emptyFlow(),
     onSaveScheduleConfig: suspend (ScheduleConfigEntity) -> Unit = {},
     onEnqueueBatch: suspend (BatchPatternConfig, AddDownloadRequest) -> Int = { _, _ -> 0 },
+    sdkAppsFlow: Flow<List<com.ariaboost.app.component.sdk.SdkAppRecord>> = emptyFlow(),
+    onSdkToggleAppEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    onSdkTogglePermission: (String, com.ariaboost.app.component.sdk.SdkPermission, Boolean) -> Unit = { _, _, _ -> },
+    onSdkRemoveApp: (String) -> Unit = {},
+    onSdkReauthorizeApp: (String) -> Unit = {},
+    onOpenTileSettings: () -> Unit = {},
 ) {
     val downloadsState by downloadsViewModel.uiState.collectAsState()
     val detailsState by detailsViewModel.uiState.collectAsState()
@@ -114,6 +120,7 @@ fun AriaBoostRoot(
     var showBrowser by rememberSaveable { mutableStateOf(initialShowBrowser) }
     var showBatchSheet by rememberSaveable { mutableStateOf(false) }
     val scheduleConfig by scheduleConfigFlow.collectAsState(initial = ScheduleConfigEntity())
+    val sdkApps by sdkAppsFlow.collectAsState(initial = emptyList())
     val coroutineScope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -340,6 +347,12 @@ fun AriaBoostRoot(
                     onOpenLicenses = settingsViewModel::openLicenses,
                     onOpenScheduler = { showScheduler = true },
                     viewModel = settingsViewModel,
+                    sdkApps = sdkApps,
+                    onSdkToggleAppEnabled = onSdkToggleAppEnabled,
+                    onSdkTogglePermission = onSdkTogglePermission,
+                    onSdkRemoveApp = onSdkRemoveApp,
+                    onSdkReauthorizeApp = onSdkReauthorizeApp,
+                    onOpenTileSettings = onOpenTileSettings,
                 )
             } else if (!useTwoPane && activeTask != null) {
                 DetailsScreen(

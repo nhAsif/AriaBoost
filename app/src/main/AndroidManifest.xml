@@ -359,5 +359,13 @@
             android:exported="false"
             android:label="@string/open_with_title"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name="com.ariaboost.app.component.sdk.DownloaderSdkService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.ariaboost.app.action.BIND_DOWNLOADER_SDK" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

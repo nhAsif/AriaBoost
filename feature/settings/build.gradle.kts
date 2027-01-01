@@ -1,6 +1,7 @@
 plugins {
     id("ariaboost.android.library")
     id("ariaboost.compose")
+    id("ariaboost.unit.test")
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -14,6 +15,7 @@ dependencies {
     implementation(project(":component:settings"))
     implementation(project(":component:engine"))
     implementation(project(":component:system"))
+    implementation(project(":component:sdk"))
     implementation(project(":integration:download-engine"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
