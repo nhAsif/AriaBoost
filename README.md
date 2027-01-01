@@ -2,7 +2,7 @@
 
 Android download manager built with Jetpack Compose (Material 3) and a bundled `aria2c` 1.37.0 (`arm64-v8a`) process controlled over loopback JSON-RPC WebSocket.
 
-**Version:** 1.0.0 (`com.ariaboost.app`) | **Android:** 8.0+ (API 26), target SDK 37 | **ABI:** `arm64-v8a`
+**Version:** 1.1.0 (`com.ariaboost.app`) | **Android:** 8.0+ (API 26), target SDK 37 | **ABIs:** `arm64-v8a`, `armeabi-v7a`, `universal`
 
 ## What it does
 
@@ -133,15 +133,15 @@ Drop the `-Pandroid.aapt2FromMavenOverride=...` flag on `x86_64` desktop hosts.
 
 ## Prebuilt engine notice and release caveats
 
-`app/src/main/jniLibs/arm64-v8a/libaria2c.so` is the official upstream `aria2-1.37.0-aarch64-linux-android-build1` binary:
+`app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libaria2c.so` are patched `aria2` 1.37.0 binaries built with Android NDK r30 (`30.0.16248370`) via [.github/workflows/build-aria2.yml](.github/workflows/build-aria2.yml):
 
-- **SHA-256:** `9397aac0de54c8c15b8166486eb80bfe27937bd6d6b6af4bb8383b155213bec1`
+- **`arm64-v8a` SHA-256:** `ee4f55371efca750623c38ddee176c2bedf928353b5899efbf74f7266d52d101` (`ELF64 AArch64`, `0x4000` 16 KB `LOAD` alignment)
+- **`armeabi-v7a` SHA-256:** `fecbc6c10f3693c409aa09301045bf40ff45ce610bbc6516952318756c44957b` (`ELF32 ARM`, `0x4000` 16 KB `LOAD` alignment)
 - **System libraries:** `libm.so`, `libdl.so`, `libc.so`
-- **Statically linked:** `zlib/1.3`, `expat/2.5.0`, `OpenSSL/1.1.1w`, `c-ares/1.21.0`, `libssh2/1.11.0`
+- **Statically linked:** `zlib/1.3.1`, `expat/2.6.4`, `OpenSSL/3.0.15`, `c-ares/1.34.4`, `libssh2/1.11.1`
+- **Security patches applied:** CVE-2026-71832 (upstream PR #2372) and CVE-2026-75421 (upstream PR #2376), vendored in `scripts/aria2-patches/`.
 - **Packaging:** `useLegacyPackaging = true` is set in `app/build.gradle.kts` so Android extracts `libaria2c.so` into `nativeLibraryDir` where it can be executed.
-- **16 KB page-size alignment:** This November 2023 upstream binary uses `0x1000` (4 KB) ELF `LOAD` alignment instead of `0x4000` (16 KB). Run the [Build Patched aria2 (arm64-v8a & armeabi-v7a)](.github/workflows/build-aria2.yml) GitHub Actions workflow to compile 16 KB-aligned `arm64-v8a` and 32-bit `armeabi-v7a` replacements (verified for `0x4000` alignment on `arm64-v8a`).
-- **Known advisories:** Upstream `aria2` 1.37.0 has known unpatched 2026 advisories (CVE-2026-71832, CVE-2026-75421). Upstream patches are vendored in `scripts/aria2-patches/` and applied automatically by `.github/workflows/build-aria2.yml`.
-- **Multi-ABI / universal APKs:** Place the built `armeabi-v7a/libaria2c.so` into `app/src/main/jniLibs/armeabi-v7a/`. `app/build.gradle.kts` automatically detects it and enables `splits.abi` to emit `arm64-v8a`, `armeabi-v7a`, and `universal` APKs.
+- **Multi-ABI / universal APKs:** `splits.abi` is enabled automatically when `armeabi-v7a/libaria2c.so` is present, producing `arm64-v8a`, `armeabi-v7a`, and `universal` APKs.
 
 ## Licenses
 
