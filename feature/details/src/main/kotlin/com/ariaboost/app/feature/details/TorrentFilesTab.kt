@@ -42,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.R as DesignR
 import com.ariaboost.app.common.utils.DownloadUtils
@@ -183,7 +184,7 @@ fun TorrentFilesTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "${selected.size} of ${files.size} selected (${DownloadUtils.formatBytes(selectedBytes)})",
-                        style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
+                        style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                     )
                     Text(
                         "Updates apply live without pausing the torrent.",
@@ -283,7 +284,7 @@ fun TorrentFilesTab(
                                     supportingContent = {
                                         Text(
                                             "${entry.fileIndices.size} files (${DownloadUtils.formatBytes(entry.completedBytes)} / ${DownloadUtils.formatBytes(entry.totalBytes)})  ${(progress * 100f).toInt()}%",
-                                            style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                                            style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                                         )
                                     },
                                 ) {
@@ -318,7 +319,7 @@ fun TorrentFilesTab(
                                         Column(verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs)) {
                                             Text(
                                                 "${DownloadUtils.formatBytes(file.completedBytes)} / ${DownloadUtils.formatBytes(file.lengthBytes)}",
-                                                style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                                                style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                                             )
                                             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                                         }
@@ -351,7 +352,7 @@ fun TorrentFilesTab(
                                 Column(verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs)) {
                                     Text(
                                         "${DownloadUtils.formatBytes(file.completedBytes)} / ${DownloadUtils.formatBytes(file.lengthBytes)}",
-                                        style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                                        style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                                     )
                                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                                 }

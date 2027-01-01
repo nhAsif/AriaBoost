@@ -166,7 +166,7 @@ enum class BrowserRenderingMode(val label: String, val code: Int) {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val wifiOnly: Boolean = false,
     val pauseOnMetered: Boolean = false,
     val maxConcurrentDownloads: Int = 3,

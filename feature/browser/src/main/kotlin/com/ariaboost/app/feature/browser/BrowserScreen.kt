@@ -524,6 +524,7 @@ fun BrowserScreen(
                         onForwardLongPress = { viewModel.showUrlStackForActiveTab() },
                         onReloadClick = { state.activeTabId?.let(viewModel::reloadTab) },
                         onHomeClick = { viewModel.loadUrlInActiveTab(settings.browserHomeUrl.ifBlank { "about:blank" }) },
+                        onDownloadsClick = onReturnToDownloads,
                         onTabsClick = { viewModel.setTabDrawerOpen(true) },
                         onMenuClick = { viewModel.setMenuOpen(true) },
                     )
@@ -900,6 +901,10 @@ fun BrowserScreen(
             state = state,
             settings = settings,
             onDismiss = { viewModel.setMenuOpen(false) },
+            onBack = { viewModel.goBack() },
+            onForward = { viewModel.goForward() },
+            onReload = { state.activeTabId?.let(viewModel::reloadTab) },
+            onExitBrowser = onExitBrowser,
             onNewTab = { viewModel.openUrlInNewTab(settings.browserHomeUrl.ifBlank { "about:blank" }, select = true) },
             onNewIncognitoTab = { onOpenIncognitoWindow(null) },
             onFindInPage = { viewModel.setFindInPageActive(true) },

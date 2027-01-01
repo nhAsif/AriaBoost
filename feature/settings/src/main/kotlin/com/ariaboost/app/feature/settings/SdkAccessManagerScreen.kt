@@ -31,8 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.common.ui.R as DesignR
 import com.ariaboost.app.component.sdk.SdkAppRecord
 import com.ariaboost.app.component.sdk.SdkPermission
@@ -181,7 +181,7 @@ fun SdkAccessScreen(
                         Text(
                             text = "SHA-256: ${record.sha256Signature.take(47)}",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AriaBoostMonoFamily,
                         )
                     }
                 },

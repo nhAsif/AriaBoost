@@ -37,10 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.component.adblock.AdblockDomainUtils
 import com.ariaboost.app.component.adblock.AdblockRepository
 import com.ariaboost.app.component.adblock.FilterResourceType
@@ -257,7 +257,7 @@ fun ResourceDetailsDialog(
                     Text("Matched rule:", style = MaterialTheme.typography.labelSmall)
                     Text(
                         resource.rawRule,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AriaBoostMonoFamily),
                     )
                 }
                 Spacer(Modifier.height(4.dp))

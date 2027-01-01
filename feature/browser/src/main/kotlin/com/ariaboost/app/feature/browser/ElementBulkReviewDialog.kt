@@ -16,9 +16,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 
 /**
  * Bulk review dialog allowing users to approve/reject multiple element-picker rules before saving.
@@ -57,7 +57,7 @@ fun ElementBulkReviewDialog(
                             )
                             Text(
                                 selector,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AriaBoostMonoFamily),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )

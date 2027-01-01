@@ -70,6 +70,7 @@ fun BrowserAddressBar(
     onForwardLongPress: () -> Unit,
     onReloadClick: () -> Unit,
     onHomeClick: () -> Unit,
+    onDownloadsClick: () -> Unit = {},
     onTabsClick: () -> Unit,
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -160,16 +161,34 @@ fun BrowserAddressBar(
                         )
                     }
                 } else if (!state.isAddressBarFocused) {
-                    val barShortcuts = BrowserShortcut.parseCsv(
-                        settings.browserAddressBarShortcutsCsv,
-                        BrowserShortcut.DEFAULT_ADDRESS_BAR,
-                    )
-                    if (BrowserShortcut.HOME in barShortcuts) {
-                        IconButton(onClick = onHomeClick, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                painterResource(UiR.drawable.ic_category),
-                                contentDescription = "Home",
-                                modifier = Modifier.size(20.dp),
+                    // Tab count badge on the left (matches 1DM+ address bar placement)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onTabsClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val badgeText = if (settings.browserShowTabNumberAndTotal && state.tabs.isNotEmpty()) {
+                            "${state.activeTabIndex + 1}/${state.tabs.size}"
+                        } else {
+                            state.tabs.size.coerceAtMost(99).toString()
+                        }
+                        Box(
+                            modifier = Modifier
+                                .border(
+                                    width = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    shape = RoundedCornerShape(6.dp),
+                                )
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -269,40 +288,40 @@ fun BrowserAddressBar(
                         Icon(painterResource(UiR.drawable.ic_check), contentDescription = "Go", modifier = Modifier.size(20.dp))
                     }
                 } else {
-                    // Tab count badge
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onTabsClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val badgeText = if (settings.browserShowTabNumberAndTotal && state.tabs.isNotEmpty()) {
-                            "${state.activeTabIndex + 1}/${state.tabs.size}"
-                        } else {
-                            state.tabs.size.coerceAtMost(99).toString()
-                        }
-                        Box(
-                            modifier = Modifier
-                                .border(
-                                    width = 1.5.dp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    shape = RoundedCornerShape(6.dp),
-                                )
-                                .padding(horizontal = 5.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                    // Refresh, Downloads, and Overflow menu on the right (matches 1DM+ address bar)
+                    IconButton(onClick = onReloadClick, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            painterResource(UiR.drawable.ic_retry),
+                            contentDescription = "Reload page",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Box(contentAlignment = Alignment.Center) {
+                        IconButton(onClick = onDownloadsClick, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                painterResource(UiR.drawable.ic_download),
+                                contentDescription = "Return to downloads",
+                                modifier = Modifier.size(20.dp),
                             )
                         }
+                        if (state.capturedDownloadCount > 0) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 4.dp, end = 4.dp),
+                            ) {
+                                Text(
+                                    text = state.capturedDownloadCount.coerceAtMost(99).toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                            }
+                        }
                     }
-
-                    // Menu button
-                    IconButton(onClick = onMenuClick, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
                         Icon(
                             painterResource(UiR.drawable.ic_more_vert),
                             contentDescription = "Browser menu",

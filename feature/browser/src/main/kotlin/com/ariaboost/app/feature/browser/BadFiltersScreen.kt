@@ -19,8 +19,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.component.adblock.AdblockRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +60,7 @@ fun BadFiltersScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 entry.rule,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AriaBoostMonoFamily),
                             )
                             Text(
                                 "${entry.sourceName.ifBlank { "Filter list" }} • ${entry.reason}",

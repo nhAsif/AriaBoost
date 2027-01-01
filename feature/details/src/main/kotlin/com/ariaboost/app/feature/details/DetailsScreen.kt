@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +61,7 @@ import com.ariaboost.app.component.downloads.DownloadStatus
 import com.ariaboost.app.component.downloads.DownloadTask
 import com.ariaboost.app.common.utils.DownloadUtils
 import com.ariaboost.app.component.downloads.DownloadClassifiers
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.LocalReducedMotion
 import com.ariaboost.app.common.ui.R as DesignR
@@ -289,7 +289,9 @@ private fun OverviewTab(
     onMoveDown: () -> Unit,
     onOpenSpeedLimit: () -> Unit,
 ) {
-    val numericStyle = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum"))
+    val numericStyle = MaterialTheme.typography.bodyMedium.merge(
+        TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+    )
 
     Column(
         modifier = Modifier
@@ -318,7 +320,9 @@ private fun OverviewTab(
                     )
                     Text(
                         "${(task.progress * 100f).toInt()}%",
-                        style = MaterialTheme.typography.titleMediumEmphasized.merge(TextStyle(fontFeatureSettings = "tnum")),
+                        style = MaterialTheme.typography.titleMediumEmphasized.merge(
+                            TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+                        ),
                     )
                 }
 
@@ -438,7 +442,9 @@ private fun DetailRow(label: String, value: String) {
         )
         Text(
             value,
-            style = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
+            style = MaterialTheme.typography.bodyMedium.merge(
+                TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+            ),
         )
         Spacer(Modifier.height(AriaBoostSpacing.Xs))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -483,7 +489,9 @@ private fun FilesTab(
             ) {
                 Text(
                     "${selected.size} of ${files.size} selected (${DownloadUtils.formatBytes(selectedBytes)})",
-                    style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
+                    style = MaterialTheme.typography.labelLarge.merge(
+                        TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+                    ),
                 )
                 Button(
                     onClick = { onApplySelection(selected) },
@@ -525,7 +533,9 @@ private fun FilesTab(
                         Column(verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Xs)) {
                             Text(
                                 "${DownloadUtils.formatBytes(file.completedBytes)} / ${DownloadUtils.formatBytes(file.lengthBytes)}",
-                                style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                                style = MaterialTheme.typography.labelSmall.merge(
+                                    TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+                                ),
                             )
                             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         }
@@ -563,7 +573,9 @@ private fun PeersTab(peers: List<Aria2Peer>) {
                 supportingContent = {
                     Text(
                         "Down ${DownloadUtils.formatSpeed(peer.downloadSpeedBytesPerSec)}  Up ${DownloadUtils.formatSpeed(peer.uploadSpeedBytesPerSec)}",
-                        style = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                        style = MaterialTheme.typography.bodySmall.merge(
+                            TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"),
+                        ),
                     )
                 },
                 trailingContent = {
@@ -610,7 +622,7 @@ private fun LogTab(logs: List<String>, onRefresh: () -> Unit) {
                 items(logs) { line ->
                     Text(
                         text = line,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AriaBoostMonoFamily),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

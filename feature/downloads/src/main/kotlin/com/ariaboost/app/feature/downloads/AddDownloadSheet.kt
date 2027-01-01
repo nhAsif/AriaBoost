@@ -1,35 +1,40 @@
 package com.ariaboost.app.feature.downloads
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
@@ -42,22 +47,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ariaboost.app.component.downloads.AddDownloadRequest
-import com.ariaboost.app.component.downloads.DownloadKind
-import com.ariaboost.app.common.utils.DownloadUtils
-import com.ariaboost.app.component.downloads.DownloadClassifiers
-import com.ariaboost.app.component.settings.UserAgentPreset
+import com.ariaboost.app.common.ui.AriaBoostCornerRadius
+import com.ariaboost.app.common.ui.AriaBoostMonoStyle
 import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.R as DesignR
+import com.ariaboost.app.common.utils.DownloadUtils
+import com.ariaboost.app.component.downloads.AddDownloadRequest
+import com.ariaboost.app.component.downloads.DownloadClassifiers
+import com.ariaboost.app.component.downloads.DownloadKind
+import com.ariaboost.app.component.settings.UserAgentPreset
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddDownloadSheet(
     seed: AddSheetSeed,
@@ -77,10 +88,11 @@ fun AddDownloadSheet(
     val clipboard = LocalClipboardManager.current
 
     var url by remember(seed) { mutableStateOf(seed.url) }
-    var urlExpanded by remember(seed) { mutableStateOf(seed.url.isBlank() || seed.isRetryEditForId != null) }
     var fileName by remember(seed) { mutableStateOf(seed.fileName) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    var advancedExpanded by remember(seed, defaultAdvancedExpanded) { mutableStateOf(defaultAdvancedExpanded || seed.isEditOptionsForId != null) }
+    var advancedExpanded by remember(seed, defaultAdvancedExpanded) {
+        mutableStateOf(defaultAdvancedExpanded || seed.isEditOptionsForId != null)
+    }
     var mirrorsText by remember { mutableStateOf("") }
     var speedLimitKbps by remember(seed) { mutableStateOf(seed.maxSpeedKbps) }
     var uploadLimitKbps by remember(seed) { mutableStateOf(seed.uploadLimitKbps) }
@@ -107,7 +119,6 @@ fun AddDownloadSheet(
     var disableFileMove by remember(seed) { mutableStateOf(seed.disableFileMove) }
     var useSystemDownloader by remember(seed) { mutableStateOf(seed.useSystemDownloader) }
     var usePageTitle by remember(seed) { mutableStateOf(seed.usePageTitle) }
-    var splitMenuOpen by remember { mutableStateOf(false) }
 
     val connectionsState = rememberSliderState(
         (seed.connections ?: defaultConnections).coerceIn(1, 32).toFloat(),
@@ -118,6 +129,22 @@ fun AddDownloadSheet(
     val isFilePayload = seed.payloadBase64 != null &&
         (seed.kind == DownloadKind.TORRENT || seed.kind == DownloadKind.METALINK)
     val isRetryOnly = seed.isRetryEditForId != null
+
+    // Split filename into base name and extension for the expressive 9/3 row
+    val dotIndex = fileName.lastIndexOf('.')
+    val displayExt = if (dotIndex > 0 && dotIndex < fileName.length - 1) {
+        fileName.substring(dotIndex)
+    } else {
+        ""
+    }
+    val displayBase = if (displayExt.isNotEmpty()) fileName.substring(0, dotIndex) else fileName
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        unfocusedBorderColor = Color.Transparent,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+    )
 
     fun buildAndSubmit(startPaused: Boolean) {
         if (!isFilePayload) {
@@ -173,46 +200,85 @@ fun AddDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = AriaBoostCornerRadius.Xxl,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 6.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant, AriaBoostCornerRadius.Full),
+            )
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = AriaBoostSpacing.Xl)
+                .padding(horizontal = AriaBoostSpacing.Lg)
                 .padding(bottom = AriaBoostSpacing.Xl),
-            verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Lg),
         ) {
-            Text(
-                text = when {
-                    seed.isRetryEditForId != null -> "Update download URL"
-                    seed.isEditOptionsForId != null -> "Edit download settings"
-                    seed.isRedownloadWithOptions -> "Redownload with options"
-                    seed.kind == DownloadKind.TORRENT && isFilePayload -> "Add torrent file"
-                    seed.kind == DownloadKind.METALINK && isFilePayload -> "Add metalink file"
-                    seed.kind == DownloadKind.MAGNET -> "Add magnet link"
-                    else -> "Add download"
-                },
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-            )
-
-            if (!isFilePayload) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val secure = DownloadUtils.isSecureUrl(url)
+            // Sheet Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (url.isNotBlank() && secure) "Link (Secure)" else "Link",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (url.isNotBlank() && secure) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = when {
+                            seed.isRetryEditForId != null -> "Update download URL"
+                            seed.isEditOptionsForId != null -> "Edit download settings"
+                            seed.isRedownloadWithOptions -> "Redownload with options"
+                            seed.kind == DownloadKind.TORRENT && isFilePayload -> "Add torrent file"
+                            seed.kind == DownloadKind.METALINK && isFilePayload -> "Add metalink file"
+                            seed.kind == DownloadKind.MAGNET -> "Add magnet link"
+                            else -> "New download"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    TextButton(onClick = { urlExpanded = !urlExpanded }) {
-                        Text(if (urlExpanded) "Collapse" else "Expand")
-                    }
+                    Text(
+                        text = if (DownloadUtils.isSecureUrl(url)) "HTTPS · ready to connect" else "Paste link or pick options",
+                        style = AriaBoostMonoStyle.Sm,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (urlExpanded) {
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SheetCircleIconButton(
+                        iconRes = DesignR.drawable.ic_dns,
+                        contentDescription = "Toggle advanced options",
+                        onClick = { advancedExpanded = !advancedExpanded },
+                    )
+                    SheetCircleIconButton(
+                        iconRes = DesignR.drawable.ic_paste,
+                        contentDescription = "Paste link from clipboard",
+                        onClick = {
+                            val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                            if (pasted.isNotEmpty()) {
+                                url = pasted
+                                errorText = null
+                                if (DownloadUtils.isAllowedScheme(pasted)) {
+                                    fileName = DownloadUtils.extractFilenameFromUrl(pasted)
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            // Download Link Input
+            if (!isFilePayload) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Download link",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     OutlinedTextField(
                         value = url,
                         onValueChange = {
@@ -222,11 +288,27 @@ fun AddDownloadSheet(
                                 fileName = DownloadUtils.extractFilenameFromUrl(it)
                             }
                         },
-                        label = { Text("URL or magnet link") },
+                        placeholder = {
+                            Text(
+                                "https://example.com/file.zip",
+                                style = AriaBoostMonoStyle.Sm,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        textStyle = AriaBoostMonoStyle.Sm.copy(color = MaterialTheme.colorScheme.onSurface),
                         isError = errorText != null,
                         supportingText = errorText?.let { msg -> { Text(msg) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        maxLines = 3,
+                        singleLine = true,
+                        shape = AriaBoostCornerRadius.Md,
+                        colors = fieldColors,
+                        leadingIcon = {
+                            Icon(
+                                painterResource(DesignR.drawable.ic_link),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
                         trailingIcon = {
                             IconButton(
                                 onClick = {
@@ -240,7 +322,12 @@ fun AddDownloadSheet(
                                     }
                                 },
                             ) {
-                                Icon(painterResource(DesignR.drawable.ic_paste), contentDescription = "Paste from clipboard")
+                                Icon(
+                                    painterResource(DesignR.drawable.ic_content_copy),
+                                    contentDescription = "Paste from clipboard",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -248,14 +335,63 @@ fun AddDownloadSheet(
                 }
             }
 
-            OutlinedTextField(
-                value = fileName,
-                onValueChange = { fileName = it },
-                label = { Text("Save as") },
-                placeholder = { Text("Automatic from server") },
-                singleLine = true,
+            // Filename & Extension Row (9/3 split)
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(
+                    modifier = Modifier.weight(3f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "Save as",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = displayBase,
+                        onValueChange = { nextBase ->
+                            fileName = if (displayExt.isNotEmpty()) "$nextBase$displayExt" else nextBase
+                        },
+                        placeholder = { Text("Automatic from server") },
+                        singleLine = true,
+                        shape = AriaBoostCornerRadius.Md,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "Type",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = AriaBoostCornerRadius.Md,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = displayExt.ifBlank { ".file" },
+                                style = AriaBoostMonoStyle.Md,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             QuickExtensionPicker(
                 onSelectExtension = { ext ->
@@ -263,50 +399,80 @@ fun AddDownloadSheet(
                 },
             )
 
-            if (!isRetryOnly) {
-                OutlinedTextField(
-                    value = referer,
-                    onValueChange = { referer = it },
-                    label = { Text("Referer link (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onPickFolder)
-                    .padding(vertical = AriaBoostSpacing.Sm),
-                verticalAlignment = Alignment.CenterVertically,
+            // Destination Storage Card matching ariaboost_add_download_sheet.html
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = AriaBoostCornerRadius.Xl,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(
-                    painterResource(DesignR.drawable.ic_folder),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(AriaBoostSpacing.Md))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Save folder", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        defaultFolderLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = onPickFolder) {
-                    Text("Change")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(AriaBoostSpacing.Lg),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Destination",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${connectionsState.value.roundToInt()} parts",
+                            style = AriaBoostMonoStyle.Sm,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = defaultFolderLabel,
+                            style = AriaBoostMonoStyle.Sm,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(AriaBoostSpacing.Sm))
+                        Surface(
+                            onClick = onPickFolder,
+                            shape = AriaBoostCornerRadius.Full,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Text(
+                                text = "Change",
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                 }
             }
 
             if (!isFilePayload && !isRetryOnly) {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Parts / connections", style = MaterialTheme.typography.labelLarge)
-                        Text("${connectionsState.value.roundToInt()}", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = "Parallel parts",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "${connectionsState.value.roundToInt()}",
+                            style = AriaBoostMonoStyle.Md,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     Slider(
                         state = connectionsState,
@@ -315,14 +481,45 @@ fun AddDownloadSheet(
                 }
             }
 
+            // Expressive Option Toggle Chips
             if (!isRetryOnly) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
-                ) {
-                    FilterChip(selected = wifiOnly, onClick = { wifiOnly = !wifiOnly }, label = { Text("Wi-Fi only") })
-                    FilterChip(selected = retryEnabled, onClick = { retryEnabled = !retryEnabled }, label = { Text("Retry") })
-                    FilterChip(selected = hiddenFile, onClick = { hiddenFile = !hiddenFile }, label = { Text("Hidden") })
+                Column(verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm)) {
+                    Text(
+                        text = "Transfer options",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
+                        verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
+                    ) {
+                        ExpressiveOptionChip(
+                            label = "Advanced method",
+                            selected = advanceMethod,
+                            onClick = { advanceMethod = !advanceMethod },
+                        )
+                        ExpressiveOptionChip(
+                            label = "Auto-retry",
+                            selected = retryEnabled,
+                            onClick = { retryEnabled = !retryEnabled },
+                        )
+                        ExpressiveOptionChip(
+                            label = "Wi-Fi only",
+                            selected = wifiOnly,
+                            leadingIconRes = if (!wifiOnly) DesignR.drawable.ic_wifi else null,
+                            onClick = { wifiOnly = !wifiOnly },
+                        )
+                        ExpressiveOptionChip(
+                            label = "Use proxy",
+                            selected = useProxy,
+                            onClick = { useProxy = !useProxy },
+                        )
+                        ExpressiveOptionChip(
+                            label = "Hidden file",
+                            selected = hiddenFile,
+                            onClick = { hiddenFile = !hiddenFile },
+                        )
+                    }
                 }
 
                 TextButton(
@@ -330,17 +527,24 @@ fun AddDownloadSheet(
                     modifier = Modifier.align(Alignment.Start),
                 ) {
                     Icon(
-                        painterResource(if (advancedExpanded) DesignR.drawable.ic_arrow_up else DesignR.drawable.ic_arrow_down),
+                        painterResource(if (advancedExpanded) DesignR.drawable.ic_expand_less else DesignR.drawable.ic_arrow_down),
                         contentDescription = null,
                     )
                     Spacer(Modifier.width(AriaBoostSpacing.Xs))
-                    Text(if (advancedExpanded) "Hide advanced options" else "Advanced options")
+                    Text(if (advancedExpanded) "Hide advanced options" else "More advanced options")
                 }
 
                 AnimatedVisibility(visible = advancedExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Md)) {
-                        EditorCheckboxRow("Advance download method", advanceMethod) { advanceMethod = it }
-                        EditorCheckboxRow("Use proxy", useProxy) { useProxy = it }
+                        OutlinedTextField(
+                            value = referer,
+                            onValueChange = { referer = it },
+                            label = { Text("Referer link (optional)") },
+                            singleLine = true,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         EditorCheckboxRow("Use webpage title", usePageTitle) { usePageTitle = it }
                         EditorCheckboxRow("Sequential download", sequential) { sequential = it }
                         EditorCheckboxRow("First & last pieces first", firstLastPieces) { firstLastPieces = it }
@@ -354,6 +558,8 @@ fun AddDownloadSheet(
                                 label = { Text("DL limit (KB/s)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                             OutlinedTextField(
@@ -362,6 +568,8 @@ fun AddDownloadSheet(
                                 label = { Text("UL limit (KB/s)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -372,6 +580,8 @@ fun AddDownloadSheet(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("User-Agent preset") },
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 trailingIcon = {
                                     IconButton(onClick = { uaMenuOpen = true }) {
                                         Icon(painterResource(DesignR.drawable.ic_arrow_down), contentDescription = "Choose User-Agent")
@@ -397,6 +607,8 @@ fun AddDownloadSheet(
                                 onValueChange = { userAgent = it },
                                 label = { Text("Custom User-Agent") },
                                 singleLine = true,
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -406,6 +618,8 @@ fun AddDownloadSheet(
                             onValueChange = { mirrorsText = it },
                             label = { Text("Mirror URLs (one per line)") },
                             maxLines = 4,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm)) {
@@ -414,6 +628,8 @@ fun AddDownloadSheet(
                                 onValueChange = { httpUser = it },
                                 label = { Text("HTTP username") },
                                 singleLine = true,
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                             OutlinedTextField(
@@ -422,6 +638,8 @@ fun AddDownloadSheet(
                                 label = { Text("HTTP password") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
+                                shape = AriaBoostCornerRadius.Md,
+                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -430,6 +648,8 @@ fun AddDownloadSheet(
                             onValueChange = { cookie = it },
                             label = { Text("Cookies") },
                             singleLine = true,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
@@ -437,6 +657,8 @@ fun AddDownloadSheet(
                             onValueChange = { customHeaders = it },
                             label = { Text("Custom headers (Name: value per line)") },
                             maxLines = 3,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
@@ -444,6 +666,8 @@ fun AddDownloadSheet(
                             onValueChange = { decryptionKey = it },
                             label = { Text("AES-128 Key (Base64, optional)") },
                             singleLine = true,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
@@ -451,6 +675,8 @@ fun AddDownloadSheet(
                             onValueChange = { decryptionIv = it },
                             label = { Text("AES-128 IV (Base64, optional)") },
                             singleLine = true,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
@@ -458,64 +684,135 @@ fun AddDownloadSheet(
                             onValueChange = { checksum = it },
                             label = { Text("SHA-256 checksum (optional)") },
                             singleLine = true,
+                            shape = AriaBoostCornerRadius.Md,
+                            colors = fieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(AriaBoostSpacing.Sm))
-
+            // Bottom Action Bar matching ariaboost_add_download_sheet.html: Cancel on left, Queue + Start now on right
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = AriaBoostSpacing.Xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = onDismiss,
+                    shape = AriaBoostCornerRadius.Full,
+                ) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.width(AriaBoostSpacing.Sm))
-                Box {
-                    SplitButtonLayout(
-                        leadingButton = {
-                            SplitButtonDefaults.LeadingButton(
-                                onClick = { buildAndSubmit(startPaused = false) },
-                            ) {
-                                Text(
-                                    when {
-                                        seed.isRetryEditForId != null -> "Retry download"
-                                        seed.isEditOptionsForId != null -> "Save changes"
-                                        else -> "Start"
-                                    },
-                                )
-                            }
-                        },
-                        trailingButton = {
-                            SplitButtonDefaults.TrailingButton(
-                                checked = splitMenuOpen,
-                                onCheckedChange = { splitMenuOpen = it },
-                            ) {
-                                Icon(
-                                    painterResource(DesignR.drawable.ic_arrow_down),
-                                    contentDescription = "More start options",
-                                )
-                            }
-                        },
-                    )
-                    DropdownMenu(
-                        expanded = splitMenuOpen,
-                        onDismissRequest = { splitMenuOpen = false },
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
+                ) {
+                    Surface(
+                        onClick = { buildAndSubmit(startPaused = true) },
+                        shape = AriaBoostCornerRadius.Full,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Add paused") },
-                            onClick = {
-                                splitMenuOpen = false
-                                buildAndSubmit(startPaused = true)
+                        Text(
+                            text = "Queue",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                    Button(
+                        onClick = { buildAndSubmit(startPaused = false) },
+                        shape = AriaBoostCornerRadius.Full,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = when {
+                                seed.isRetryEditForId != null -> "Retry download"
+                                seed.isEditOptionsForId != null -> "Save changes"
+                                else -> "Start now"
                             },
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SheetCircleIconButton(
+    iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = AriaBoostCornerRadius.Full,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveOptionChip(
+    label: String,
+    selected: Boolean,
+    leadingIconRes: Int? = null,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = AriaBoostCornerRadius.Full,
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            } else if (leadingIconRes != null) {
+                Icon(
+                    painterResource(leadingIconRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
@@ -529,7 +826,9 @@ private fun EditorCheckboxRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
+            .clip(AriaBoostCornerRadius.Default)
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)

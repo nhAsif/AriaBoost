@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -20,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.R as UiR
 import com.ariaboost.app.component.settings.AppSettings
 import com.ariaboost.app.component.settings.BrowserDarkMode
 
@@ -31,6 +35,10 @@ fun BrowserMenuSheet(
     state: BrowserUiState,
     settings: AppSettings,
     onDismiss: () -> Unit,
+    onBack: () -> Unit = {},
+    onForward: () -> Unit = {},
+    onReload: () -> Unit = {},
+    onExitBrowser: () -> Unit = {},
     onNewTab: () -> Unit,
     onNewIncognitoTab: () -> Unit,
     onFindInPage: () -> Unit,
@@ -93,103 +101,61 @@ fun BrowserMenuSheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
         ) {
+            // 6-icon quick action bar matching 1DM+ browser_menu_header.xml
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Browser Menu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { onDismiss(); onReturnToDownloads() }) {
-                    Text("AriaBoost")
+                IconButton(onClick = { onDismiss(); onBack() }) {
+                    Icon(painterResource(UiR.drawable.ic_arrow_back), contentDescription = "Back")
+                }
+                IconButton(onClick = { onDismiss(); onForward() }) {
+                    Icon(painterResource(UiR.drawable.ic_arrow_up), contentDescription = "Forward")
+                }
+                IconButton(onClick = { onDismiss(); onToggleBookmarkCurrent() }) {
+                    Icon(
+                        painterResource(if (isCurrentPageBookmarked) UiR.drawable.ic_check else UiR.drawable.ic_add),
+                        contentDescription = if (isCurrentPageBookmarked) "Remove bookmark" else "Add bookmark",
+                        tint = if (isCurrentPageBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(onClick = { onDismiss(); onReload() }) {
+                    Icon(painterResource(UiR.drawable.ic_retry), contentDescription = "Reload")
+                }
+                IconButton(onClick = { onDismiss(); onOpenBrowserSettings() }) {
+                    Icon(painterResource(UiR.drawable.ic_settings), contentDescription = "Browser settings")
+                }
+                IconButton(onClick = { onDismiss(); onOpenShortcutStripSettings() }) {
+                    Icon(painterResource(UiR.drawable.ic_category), contentDescription = "Customize shortcut strip")
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                TextButton(onClick = { onDismiss(); onNewTab() }) { Text("New tab") }
-                TextButton(onClick = { onDismiss(); onNewIncognitoTab() }) { Text("Incognito") }
-                TextButton(onClick = { onDismiss(); onShare() }) { Text("Share") }
-                TextButton(onClick = { onDismiss(); onCopyUrl() }) { Text("Copy") }
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            // 1. Navigation & session (matches 1DM+ menu top order)
+            MenuActionRow("New tab") { onDismiss(); onNewTab() }
+            MenuActionRow("Switch to Incognito") { onDismiss(); onNewIncognitoTab() }
+            MenuActionRow("Return to AriaBoost") { onDismiss(); onReturnToDownloads() }
+            MenuActionRow("Exit browser") { onDismiss(); onExitBrowser() }
 
-            MenuToggleRow(
-                label = "Desktop site (this tab)",
-                checked = active?.isDesktopMode == true,
-                onToggle = { onDismiss(); onToggleDesktopMode() },
-            )
-            MenuActionRow(
-                label = "Dark mode: ${settings.browserDarkMode.label}",
-                onClick = { onDismiss(); onCycleDarkMode() },
-            )
-            MenuToggleRow(
-                label = "Block images",
-                checked = settings.browserBlockImages,
-                onToggle = onToggleBlockImages,
-            )
-            MenuToggleRow(
-                label = "Enable JavaScript",
-                checked = settings.browserJavaScriptEnabled,
-                onToggle = onToggleJavaScript,
-            )
-            MenuToggleRow(
-                label = "Hand mode (${settings.browserHandModeHeightPercent}%)",
-                checked = state.isHandModeActive,
-                onToggle = { onDismiss(); onToggleHandMode() },
-            )
-            MenuToggleRow(
-                label = "Fullscreen mode",
-                checked = settings.browserFullscreen,
-                onToggle = { onDismiss(); onToggleFullscreen() },
-            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-
-            MenuActionRow("Find in page") { onDismiss(); onFindInPage() }
-            MenuActionRow(if (isCurrentPageBookmarked) "Remove bookmark" else "Bookmark this page") {
-                onDismiss(); onToggleBookmarkCurrent()
-            }
-            MenuActionRow("Bookmark all tabs") { onDismiss(); onBookmarkAllTabs() }
-            MenuActionRow("Bookmarks") { onDismiss(); onOpenBookmarks() }
-            MenuActionRow("History") { onDismiss(); onOpenHistory() }
-            MenuActionRow("Saved pages (Archive)") { onDismiss(); onOpenArchive() }
-            MenuActionRow("Save page offline") { onDismiss(); onSavePageOffline() }
-            MenuActionRow("Reader mode") { onDismiss(); onOpenReaderMode() }
-            MenuActionRow("Add to start page shortcuts") { onDismiss(); onAddCurrentToShortcuts() }
-            MenuActionRow("URL stack (back/forward history)") { onDismiss(); onOpenUrlStack() }
-            MenuActionRow("Open current page in preview sheet") { onDismiss(); onOpenPreviewCurrent() }
-            MenuActionRow("Open in external app") { onDismiss(); onOpenInExternalApp() }
-            MenuActionRow("Print page") { onDismiss(); onPrintPage() }
-            MenuActionRow("Save as PDF") { onDismiss(); onSavePdf() }
-            MenuActionRow("View page source") { onDismiss(); onViewSource() }
-            MenuActionRow("View all page sources") { onDismiss(); onViewAllSources() }
-            MenuActionRow("Scan QR code") { onDismiss(); onOpenQrScanner() }
-            MenuActionRow("Text size (${settings.browserTextSizePercent}%)") { onDismiss(); onOpenTextSize() }
-            MenuActionRow("Rendering mode (${settings.browserRenderingMode.label})") { onDismiss(); onOpenRenderingMode() }
-            MenuActionRow("Text encoding (${settings.browserTextEncoding})") { onDismiss(); onOpenEncoding() }
-            if (state.webWorkers.isNotEmpty()) {
-                MenuActionRow("Web Workers warning (${state.webWorkers.sumOf { it.workerCount }})") {
-                    onDismiss(); onOpenWebWorkers()
-                }
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-
+            // 2. Site controls, adblock & userscripts
             MenuToggleRow(
                 label = "Pause site add-ons (this domain)",
                 checked = isSiteAddonsPaused,
                 onToggle = { onDismiss(); onTogglePauseSiteAddons() },
             )
+            MenuActionRow("Page resources inspector") { onDismiss(); onOpenPageResources() }
             MenuActionRow("Adblock sources & lists") { onDismiss(); onOpenAdblockSources() }
             MenuActionRow("Hosts sources") { onDismiss(); onOpenHostsSources() }
             MenuActionRow("Manual filters") { onDismiss(); onOpenManualFilters() }
             MenuActionRow("Website & hosts whitelist") { onDismiss(); onOpenWhitelist() }
             MenuActionRow("Hide element filters") { onDismiss(); onOpenHideElementFilters() }
             MenuActionRow("Element picker") { onDismiss(); onLaunchElementPicker() }
-            MenuActionRow("Page resources inspector") { onDismiss(); onOpenPageResources() }
             MenuActionRow("Fix Cloudflare issue") { onDismiss(); onFixCloudflareIssue() }
             MenuActionRow("Userscripts") { onDismiss(); onOpenUserscripts() }
             if (userScriptMenuCommands.isNotEmpty()) {
@@ -206,11 +172,82 @@ fun BrowserMenuSheet(
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
 
+            // 3. Page tools (matches 1DM+ mid-menu order)
+            MenuActionRow("Open in external app") { onDismiss(); onOpenInExternalApp() }
+            MenuActionRow("Scan QR code") { onDismiss(); onOpenQrScanner() }
+            MenuActionRow("History") { onDismiss(); onOpenHistory() }
+            MenuActionRow("View page source") { onDismiss(); onViewSource() }
+            MenuActionRow("View all page sources") { onDismiss(); onViewAllSources() }
+            MenuActionRow("Save as PDF") { onDismiss(); onSavePdf() }
+            MenuActionRow("Print page") { onDismiss(); onPrintPage() }
+            MenuActionRow("Save page offline") { onDismiss(); onSavePageOffline() }
+            MenuActionRow("Saved pages (Archive)") { onDismiss(); onOpenArchive() }
+            MenuActionRow("Find in page") { onDismiss(); onFindInPage() }
+            MenuActionRow("Copy link") { onDismiss(); onCopyUrl() }
+            MenuActionRow("Share link") { onDismiss(); onShare() }
+            MenuActionRow("Open current page in preview sheet") { onDismiss(); onOpenPreviewCurrent() }
+            MenuActionRow("URL stack (back/forward history)") { onDismiss(); onOpenUrlStack() }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+
+            // 4. Bookmarks, shortcuts & reader
+            MenuActionRow("Bookmarks") { onDismiss(); onOpenBookmarks() }
+            MenuActionRow(if (isCurrentPageBookmarked) "Remove bookmark" else "Add bookmark") {
+                onDismiss(); onToggleBookmarkCurrent()
+            }
+            MenuActionRow("Add to shortcuts") { onDismiss(); onAddCurrentToShortcuts() }
+            MenuActionRow("Bookmark all tabs") { onDismiss(); onBookmarkAllTabs() }
+            MenuActionRow("Reader mode") { onDismiss(); onOpenReaderMode() }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+
+            // 5. Display & browser toggles
+            MenuActionRow(
+                label = "Dark mode: ${settings.browserDarkMode.label}",
+                onClick = { onDismiss(); onCycleDarkMode() },
+            )
+            MenuToggleRow(
+                label = "Request desktop site",
+                checked = active?.isDesktopMode == true,
+                onToggle = { onDismiss(); onToggleDesktopMode() },
+            )
+            MenuToggleRow(
+                label = "Enable JavaScript",
+                checked = settings.browserJavaScriptEnabled,
+                onToggle = onToggleJavaScript,
+            )
+            MenuToggleRow(
+                label = "Block images",
+                checked = settings.browserBlockImages,
+                onToggle = onToggleBlockImages,
+            )
+            MenuToggleRow(
+                label = "Hand mode (${settings.browserHandModeHeightPercent}%)",
+                checked = state.isHandModeActive,
+                onToggle = { onDismiss(); onToggleHandMode() },
+            )
+            MenuToggleRow(
+                label = "Fullscreen mode",
+                checked = settings.browserFullscreen,
+                onToggle = { onDismiss(); onToggleFullscreen() },
+            )
+            MenuActionRow("Text size (${settings.browserTextSizePercent}%)") { onDismiss(); onOpenTextSize() }
+            MenuActionRow("Rendering mode (${settings.browserRenderingMode.label})") { onDismiss(); onOpenRenderingMode() }
+            MenuActionRow("Text encoding (${settings.browserTextEncoding})") { onDismiss(); onOpenEncoding() }
+            if (state.webWorkers.isNotEmpty()) {
+                MenuActionRow("Web Workers warning (${state.webWorkers.sumOf { it.workerCount }})") {
+                    onDismiss(); onOpenWebWorkers()
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
+
+            // 6. Settings & configuration
             MenuActionRow("Domain-to-app mapping") { onDismiss(); onOpenUrlToAppMapping() }
             MenuActionRow("Customize shortcut menu strip") { onDismiss(); onOpenShortcutStripSettings() }
-            MenuActionRow("Browser settings") { onDismiss(); onOpenBrowserSettings() }
+            MenuActionRow("Settings") { onDismiss(); onOpenBrowserSettings() }
         }
     }
 }

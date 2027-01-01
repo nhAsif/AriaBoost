@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,71 @@ data class ProgressSegment(
 private const val IndeterminateSegmentWidthFraction = 0.35f
 private const val IndeterminateAnimationDurationMs = 1200
 private val OverlayInsideMinHeight = 18.dp
+
+@Composable
+fun SegmentedPartsProgressBar(
+    progress: Float,
+    segmentCount: Int = 8,
+    barHeight: Dp = 10.dp,
+    gap: Dp = 4.dp,
+    indeterminate: Boolean = false,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    fillColor: Color = MaterialTheme.colorScheme.primary,
+    activeSegmentColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    modifier: Modifier = Modifier,
+) {
+    val clampedProgress = progress.coerceIn(0f, 1f)
+    val count = segmentCount.coerceIn(2, 16)
+    val filledExact = clampedProgress * count
+    val fullSegments = filledExact.toInt().coerceIn(0, count)
+    val hasPartial = (filledExact - fullSegments) > 0.05f && fullSegments < count
+
+    val reducedMotion = LocalReducedMotion.current
+    val pulseIndex = if (indeterminate && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "segmented_parts_pulse")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = count.toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "pulse_index",
+        )
+        animated.toInt().coerceIn(0, count - 1)
+    } else {
+        -1
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                progressBarRangeInfo = if (indeterminate) {
+                    ProgressBarRangeInfo.Indeterminate
+                } else {
+                    ProgressBarRangeInfo(current = clampedProgress, range = 0f..1f)
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        repeat(count) { index ->
+            val segColor = when {
+                indeterminate && index == pulseIndex -> fillColor
+                indeterminate && (index == (pulseIndex + 1) % count || index == (pulseIndex - 1 + count) % count) -> activeSegmentColor
+                !indeterminate && index < fullSegments -> fillColor
+                !indeterminate && index == fullSegments && hasPartial -> activeSegmentColor
+                else -> trackColor
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(barHeight)
+                    .background(color = segColor, shape = AriaBoostCornerRadius.Full),
+            )
+        }
+    }
+}
 
 @Composable
 fun MultipartProgressBar(

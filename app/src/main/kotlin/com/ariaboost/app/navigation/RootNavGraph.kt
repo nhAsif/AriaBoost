@@ -7,24 +7,40 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.ariaboost.app.common.ui.AriaBoostCornerRadius
+import com.ariaboost.app.common.ui.R as DesignR
+import com.ariaboost.app.feature.downloads.AddTorrentDialog
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -335,25 +351,49 @@ fun AriaBoostRoot(
                     onUpdateSettings = settingsViewModel::updateSettings,
                 )
             } else if (showSettings) {
-                SettingsScreen(
-                    settings = settings,
-                    engineState = engineState,
-                    folderLabel = folderLabel,
-                    freeSpaceLabel = settingsViewModel.freeSpaceDisplay(),
-                    onBack = { showSettings = false },
-                    onPickDefaultFolder = { folderPickerLauncher.launch(null) },
-                    onResetDefaultFolder = { settingsViewModel.updateSettings { it.copy(defaultSafTreeUri = null) } },
-                    onUpdateSettings = settingsViewModel::updateSettings,
-                    onOpenLicenses = settingsViewModel::openLicenses,
-                    onOpenScheduler = { showScheduler = true },
-                    viewModel = settingsViewModel,
-                    sdkApps = sdkApps,
-                    onSdkToggleAppEnabled = onSdkToggleAppEnabled,
-                    onSdkTogglePermission = onSdkTogglePermission,
-                    onSdkRemoveApp = onSdkRemoveApp,
-                    onSdkReauthorizeApp = onSdkReauthorizeApp,
-                    onOpenTileSettings = onOpenTileSettings,
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    SettingsScreen(
+                        settings = settings,
+                        engineState = engineState,
+                        folderLabel = folderLabel,
+                        freeSpaceLabel = settingsViewModel.freeSpaceDisplay(),
+                        onBack = { showSettings = false },
+                        onPickDefaultFolder = { folderPickerLauncher.launch(null) },
+                        onResetDefaultFolder = { settingsViewModel.updateSettings { it.copy(defaultSafTreeUri = null) } },
+                        onUpdateSettings = settingsViewModel::updateSettings,
+                        onOpenLicenses = settingsViewModel::openLicenses,
+                        onOpenScheduler = { showScheduler = true },
+                        viewModel = settingsViewModel,
+                        sdkApps = sdkApps,
+                        onSdkToggleAppEnabled = onSdkToggleAppEnabled,
+                        onSdkTogglePermission = onSdkTogglePermission,
+                        onSdkRemoveApp = onSdkRemoveApp,
+                        onSdkReauthorizeApp = onSdkReauthorizeApp,
+                        onOpenTileSettings = onOpenTileSettings,
+                    )
+                    ExpressiveBottomNavBar(
+                        current = "settings",
+                        onSelectDownloads = {
+                            showSettings = false
+                            showGrabber = false
+                            showBrowser = false
+                        },
+                        onSelectBrowser = {
+                            showSettings = false
+                            showGrabber = false
+                            showBrowser = true
+                        },
+                        onSelectGrabber = {
+                            showSettings = false
+                            showBrowser = false
+                            showGrabber = true
+                        },
+                        onSelectSettings = {
+                            showSettings = true
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             } else if (!useTwoPane && activeTask != null) {
                 DetailsScreen(
                     task = activeTask,
@@ -532,16 +572,38 @@ fun AriaBoostRoot(
     }
 
     downloadsState.addSheetSeed?.let { seed ->
-        AddDownloadSheet(
-            seed = seed,
-            defaultConnections = settings.defaultConnections,
-            defaultFolderLabel = folderLabel,
-            defaultSafUri = settings.defaultSafTreeUri,
-            defaultAdvancedExpanded = settings.advancedOptionsDefaultOpen,
-            onPickFolder = { folderPickerLauncher.launch(null) },
-            onDismiss = downloadsViewModel::closeAddSheet,
-            onSubmit = { req -> downloadsViewModel.submitDownload(req) },
-        )
+        if (seed.kind == DownloadKind.MAGNET && seed.url.isBlank() && seed.isRetryEditForId == null && seed.isEditOptionsForId == null) {
+            AddTorrentDialog(
+                defaultConnections = settings.defaultConnections,
+                defaultSafUri = settings.defaultSafTreeUri,
+                onBrowseFile = {
+                    torrentPickerLauncher.launch(
+                        arrayOf(
+                            "application/x-bittorrent",
+                            "application/metalink4+xml",
+                            "application/metalink+xml",
+                            "*/*",
+                        ),
+                    )
+                },
+                onDismiss = downloadsViewModel::closeAddSheet,
+                onSubmit = { req ->
+                    downloadsViewModel.closeAddSheet()
+                    downloadsViewModel.submitDownload(req)
+                },
+            )
+        } else {
+            AddDownloadSheet(
+                seed = seed,
+                defaultConnections = settings.defaultConnections,
+                defaultFolderLabel = folderLabel,
+                defaultSafUri = settings.defaultSafTreeUri,
+                defaultAdvancedExpanded = settings.advancedOptionsDefaultOpen,
+                onPickFolder = { folderPickerLauncher.launch(null) },
+                onDismiss = downloadsViewModel::closeAddSheet,
+                onSubmit = { req -> downloadsViewModel.submitDownload(req) },
+            )
+        }
     }
 
     if (downloadsState.requestLocalNetworkForRequest != null) {
@@ -637,6 +699,110 @@ fun AriaBoostRoot(
             items = socialItems,
             onDismiss = grabberViewModel::dismissSocialDialog,
             onConfirm = grabberViewModel::queueSocialItems,
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveBottomNavBar(
+    current: String,
+    onSelectDownloads: () -> Unit,
+    onSelectBrowser: () -> Unit,
+    onSelectGrabber: () -> Unit,
+    onSelectSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BottomNavItem(
+                    label = "Downloads",
+                    iconRes = DesignR.drawable.ic_download,
+                    selected = current == "downloads",
+                    onClick = onSelectDownloads,
+                    modifier = Modifier.weight(1f),
+                )
+                BottomNavItem(
+                    label = "Browser",
+                    iconRes = DesignR.drawable.ic_browser,
+                    selected = current == "browser",
+                    onClick = onSelectBrowser,
+                    modifier = Modifier.weight(1f),
+                )
+                BottomNavItem(
+                    label = "Grabber",
+                    iconRes = DesignR.drawable.ic_bolt,
+                    selected = current == "grabber",
+                    onClick = onSelectGrabber,
+                    modifier = Modifier.weight(1f),
+                )
+                BottomNavItem(
+                    label = "Settings",
+                    iconRes = DesignR.drawable.ic_settings,
+                    selected = current == "settings",
+                    onClick = onSelectSettings,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    label: String,
+    iconRes: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(AriaBoostCornerRadius.Md)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    shape = AriaBoostCornerRadius.Full,
+                )
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = label,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
         )
     }
 }

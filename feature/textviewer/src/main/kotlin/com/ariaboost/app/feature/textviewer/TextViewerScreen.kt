@@ -28,10 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 
 /**
  * High-performance lazy text viewer for large page sources, logs, and scripts (500 KB+).
@@ -152,7 +152,7 @@ fun TextViewerScreen(
                     ) {
                         Text(
                             text = "${index + 1}",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AriaBoostMonoFamily,
                             fontSize = (textSizeSp - 1f).coerceAtLeast(8f).sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier
@@ -161,7 +161,7 @@ fun TextViewerScreen(
                         )
                         Text(
                             text = line.ifEmpty { " " },
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AriaBoostMonoFamily,
                             fontSize = textSizeSp.sp,
                             lineHeight = (textSizeSp * 1.4f).sp,
                             softWrap = wordWrap,

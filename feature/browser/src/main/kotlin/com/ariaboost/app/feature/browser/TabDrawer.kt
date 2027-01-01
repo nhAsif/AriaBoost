@@ -1,5 +1,6 @@
 package com.ariaboost.app.feature.browser
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,22 +28,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostCornerRadius
+import com.ariaboost.app.common.ui.AriaBoostMonoStyle
+import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.R as UiR
 import com.ariaboost.app.component.browser.TabUiModel
 import com.ariaboost.app.component.settings.AppSettings
@@ -74,13 +81,15 @@ fun TabDrawerContent(
     val reverseForBottom = settings.browserBottomAddressBar && settings.browserReverseTabDrawerBottomBar
     val inSelection = state.selectedTabIds.isNotEmpty()
     val displayedTabs = if (reverseForBottom) state.filteredTabs.reversed() else state.filteredTabs
+    var searchExpanded by remember { mutableStateOf(state.tabSearchQuery.isNotEmpty()) }
 
     Surface(
         modifier = modifier
             .fillMaxHeight()
-            .width(300.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
+            .width(310.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+        shadowElevation = 8.dp,
     ) {
         Column(
             modifier = Modifier
@@ -89,30 +98,58 @@ fun TabDrawerContent(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            // Header
+            // M3 Expressive Tabs Header matching ariaboost_browser_tabs.html
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                val label = if (state.isIncognito) {
-                    "Incognito tabs (${state.tabs.size})"
-                } else if (settings.browserShowTabNumberAndTotal && state.tabs.isNotEmpty()) {
-                    "Tabs ${state.activeTabIndex + 1}/${state.tabs.size}"
-                } else {
-                    "Tabs (${state.tabs.size})"
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onNewTab) {
-                    Icon(painterResource(UiR.drawable.ic_add), contentDescription = "New tab")
+                ) {
+                    Icon(
+                        painterResource(UiR.drawable.ic_view_list),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    val label = if (state.isIncognito) {
+                        "Incognito (${state.tabs.size})"
+                    } else if (settings.browserShowTabNumberAndTotal && state.tabs.isNotEmpty()) {
+                        "Tabs ${state.activeTabIndex + 1}/${state.tabs.size}"
+                    } else {
+                        "Tabs"
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Surface(
+                    onClick = { searchExpanded = !searchExpanded },
+                    shape = AriaBoostCornerRadius.Full,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painterResource(if (searchExpanded) UiR.drawable.ic_close else UiR.drawable.ic_search),
+                            contentDescription = "Search open tabs",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
             if (inSelection) {
                 Row(
@@ -125,7 +162,8 @@ fun TabDrawerContent(
                     Text(
                         "${state.selectedTabIds.size} selected",
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f).padding(start = 6.dp),
                     )
                     IconButton(onClick = onSelectAll) {
                         Icon(painterResource(UiR.drawable.ic_select_all), contentDescription = "Select all")
@@ -142,33 +180,43 @@ fun TabDrawerContent(
                 }
             }
 
-            // Search
-            OutlinedTextField(
-                value = state.tabSearchQuery,
-                onValueChange = onSearchChange,
-                singleLine = true,
-                placeholder = { Text("Search tabs...") },
-                leadingIcon = { Icon(painterResource(UiR.drawable.ic_search), contentDescription = null) },
-                trailingIcon = if (state.tabSearchQuery.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(painterResource(UiR.drawable.ic_close), contentDescription = "Clear")
+            AnimatedVisibility(visible = searchExpanded) {
+                OutlinedTextField(
+                    value = state.tabSearchQuery,
+                    onValueChange = onSearchChange,
+                    singleLine = true,
+                    shape = AriaBoostCornerRadius.Md,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    placeholder = { Text("Search tabs...") },
+                    leadingIcon = { Icon(painterResource(UiR.drawable.ic_search), contentDescription = null) },
+                    trailingIcon = if (state.tabSearchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(painterResource(UiR.drawable.ic_close), contentDescription = "Clear")
+                            }
                         }
-                    }
-                } else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+                    } else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
 
-            // Tab list
+            // Tab List
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 reverseLayout = reverseForBottom,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(AriaBoostSpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(AriaBoostSpacing.Sm),
             ) {
-                itemsIndexed(displayedTabs, key = { _, tab -> tab.id }) { _, tab ->
+                itemsIndexed(displayedTabs, key = { _, tab -> tab.id }) { index, tab ->
                     val realIndex = state.tabs.indexOfFirst { it.id == tab.id }
+                    val displayNumber = if (realIndex >= 0) realIndex + 1 else index + 1
                     val isSelected = tab.id in state.selectedTabIds
                     val isActive = tab.id == state.activeTabId
                     var dragAccum by remember { mutableFloatStateOf(0f) }
@@ -197,6 +245,7 @@ fun TabDrawerContent(
 
                     TabDrawerRow(
                         tab = tab,
+                        number = displayNumber,
                         isActive = isActive,
                         isSelected = isSelected,
                         inSelectionMode = inSelection,
@@ -215,30 +264,65 @@ fun TabDrawerContent(
                 }
             }
 
-            HorizontalDivider()
-
-            // Quick bulk actions
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Bottom Browser Controls Bar matching ariaboost_browser_tabs.html
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(bottomEnd = 28.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                TextButton(onClick = onNewIncognitoTab) { Text("Incognito") }
-                TextButton(onClick = onLoadAllLazy) { Text("Load lazy") }
-                TextButton(onClick = onReloadAll) { Text("Reload all") }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onCopyAllLinks) { Text("Copy links") }
-                TextButton(onClick = onCloseAll) {
-                    Text("Close all", color = MaterialTheme.colorScheme.error)
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onCloseAll) {
+                            Icon(
+                                painterResource(UiR.drawable.ic_delete_sweep),
+                                contentDescription = "Close all tabs",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onReloadAll) {
+                            Icon(
+                                painterResource(UiR.drawable.ic_retry),
+                                contentDescription = "Reload all tabs",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onCopyAllLinks) {
+                            Icon(
+                                painterResource(UiR.drawable.ic_link),
+                                contentDescription = "Copy all tab links",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(onClick = onNewIncognitoTab) {
+                            Icon(
+                                painterResource(UiR.drawable.ic_browser),
+                                contentDescription = "New incognito tab",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(
+                            onClick = onNewTab,
+                            shape = AriaBoostCornerRadius.Full,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painterResource(UiR.drawable.ic_add),
+                                    contentDescription = "New tab",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -249,6 +333,7 @@ fun TabDrawerContent(
 @Composable
 private fun TabDrawerRow(
     tab: TabUiModel,
+    number: Int,
     isActive: Boolean,
     isSelected: Boolean,
     inSelectionMode: Boolean,
@@ -262,28 +347,51 @@ private fun TabDrawerRow(
 ) {
     val bgColor = when {
         isSelected -> MaterialTheme.colorScheme.primaryContainer
-        isActive -> MaterialTheme.colorScheme.secondaryContainer
+        isActive -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(AriaBoostCornerRadius.Xl)
             .background(bgColor)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (inSelectionMode) {
             Checkbox(checked = isSelected, onCheckedChange = { onClick() })
+        } else {
+            Text(
+                text = "$number.",
+                style = AriaBoostMonoStyle.Sm,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(
+                        color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = AriaBoostCornerRadius.Default,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(UiR.drawable.ic_browser),
+                    contentDescription = null,
+                    tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = tab.title.ifBlank { tab.url.ifBlank { "New tab" } },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                text = tab.title.ifBlank { tab.url.ifBlank { "Homepage" } },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -292,9 +400,9 @@ private fun TabDrawerRow(
                     text = buildString {
                         if (tab.isLazy) append("[Lazy] ")
                         if (tab.isMuted) append("[Muted] ")
-                        append(tab.url.removePrefix("https://").removePrefix("http://"))
+                        append(tab.url.removePrefix("https://").removePrefix("http://").ifBlank { "about:blank" })
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = AriaBoostMonoStyle.Sm,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -304,31 +412,18 @@ private fun TabDrawerRow(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "${tab.loadTimeMs}ms",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = AriaBoostMonoStyle.Sm,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
         }
-        IconButton(onClick = onToggleMute, modifier = Modifier.size(32.dp)) {
-            Icon(
-                painter = painterResource(if (tab.isMuted) UiR.drawable.ic_error else UiR.drawable.ic_audio),
-                contentDescription = if (tab.isMuted) "Unmute tab" else "Mute tab",
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        IconButton(onClick = onClone, modifier = Modifier.size(32.dp)) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_add),
-                contentDescription = "Clone tab",
-                modifier = Modifier.size(16.dp),
-            )
-        }
         IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
             Icon(
                 painter = painterResource(UiR.drawable.ic_close),
                 contentDescription = "Close tab",
-                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
     }

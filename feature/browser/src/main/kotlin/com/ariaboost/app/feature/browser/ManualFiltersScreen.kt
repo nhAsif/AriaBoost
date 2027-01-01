@@ -35,9 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.component.adblock.AdblockRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +94,7 @@ fun ManualFiltersScreen(
                     onValueChange = { combinedText = it },
                     label = { Text("One ABP/uBlock filter per line") },
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = AriaBoostMonoFamily),
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,7 +125,7 @@ fun ManualFiltersScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     entry.rule,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AriaBoostMonoFamily),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )

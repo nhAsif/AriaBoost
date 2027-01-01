@@ -43,11 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.common.ui.R as UiR
 import com.ariaboost.app.component.browser.HistoryStackItem
 import com.ariaboost.app.component.browser.QrCodeHelper
@@ -177,7 +177,7 @@ fun PageSourceDialog(
             ) {
                 Text(
                     text = truncated.ifBlank { "(empty)" },
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = AriaBoostMonoFamily,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                 )

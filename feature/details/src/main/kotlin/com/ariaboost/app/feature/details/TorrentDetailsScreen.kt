@@ -58,6 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ariaboost.app.common.ui.AriaBoostMonoFamily
 import com.ariaboost.app.common.ui.AriaBoostSpacing
 import com.ariaboost.app.common.ui.LocalReducedMotion
 import com.ariaboost.app.common.ui.R as DesignR
@@ -363,7 +364,7 @@ private fun TorrentStatusTab(
     onRetry: () -> Unit,
     onOpenSpeedLimit: () -> Unit,
 ) {
-    val numericStyle = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum"))
+    val numericStyle = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum"))
     val downloaded = snapshot?.downloadedBytes ?: task.completedBytes
     val uploaded = snapshot?.uploadedBytes ?: task.uploadedBytes
     val shareRatio = if (downloaded > 0L) uploaded.toDouble() / downloaded.toDouble() else 0.0
@@ -397,7 +398,7 @@ private fun TorrentStatusTab(
                     )
                     Text(
                         "${(task.progress * 100f).toInt()}%",
-                        style = MaterialTheme.typography.titleMediumEmphasized.merge(TextStyle(fontFeatureSettings = "tnum")),
+                        style = MaterialTheme.typography.titleMediumEmphasized.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                     )
                 }
 
@@ -585,7 +586,7 @@ private fun TorrentPeersTab(
                 supportingContent = {
                     Text(
                         "Down ${DownloadUtils.formatSpeed(peer.downloadSpeedBytesPerSec)}  Up ${DownloadUtils.formatSpeed(peer.uploadSpeedBytesPerSec)}",
-                        style = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+                        style = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
                     )
                 },
                 trailingContent = {
@@ -674,7 +675,7 @@ private fun TorrentDetailRow(label: String, value: String) {
         )
         Text(
             value,
-            style = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
+            style = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFamily = AriaBoostMonoFamily, fontFeatureSettings = "tnum")),
         )
         Spacer(Modifier.height(AriaBoostSpacing.Xs))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

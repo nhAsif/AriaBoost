@@ -281,7 +281,7 @@ class SettingsDataStore(private val context: Context) {
 
     private fun readSettings(prefs: Preferences): AppSettings = AppSettings(
         themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
-        dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+        dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
         wifiOnly = prefs[Keys.WIFI_ONLY] ?: false,
         pauseOnMetered = prefs[Keys.PAUSE_ON_METERED] ?: false,
         maxConcurrentDownloads = (prefs[Keys.MAX_CONCURRENT] ?: 3).coerceIn(1, 16),
