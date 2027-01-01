@@ -86,7 +86,7 @@ The project is split into 23 Gradle modules declared in `settings.gradle.kts`:
 ### Prerequisites
 
 - JDK 21
-- Android SDK with `platforms;android-37` and `build-tools;36.0.0`
+- Android SDK with `platforms;android-37.0` and `build-tools;37.0.0`
 - No NDK or Rust toolchain is required for normal builds because `libaria2c.so` is prebuilt in `app/src/main/jniLibs/arm64-v8a/`.
 
 ### Standard Gradle / Android Studio
