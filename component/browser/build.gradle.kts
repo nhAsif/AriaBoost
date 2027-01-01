@@ -20,6 +20,7 @@ dependencies {
     api(libs.zxing.core)
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
     api(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

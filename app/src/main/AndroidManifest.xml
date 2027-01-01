@@ -262,6 +262,12 @@
             </intent-filter>
         </receiver>
 
+        <provider
+            android:name="com.ariaboost.app.component.browser.ClipboardImageProvider"
+            android:authorities="${applicationId}.clipboardimage"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name="com.ariaboost.app.component.scheduler.SchedulerReceiver"
             android:exported="false">
