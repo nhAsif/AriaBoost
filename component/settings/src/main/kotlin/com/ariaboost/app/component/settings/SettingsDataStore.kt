@@ -267,6 +267,16 @@ class SettingsDataStore(private val context: Context) {
         val BROWSER_NEWS_CACHE_MIN = intPreferencesKey("browser_news_cache_minutes")
         val BROWSER_ARCHIVE_USE_TITLE = booleanPreferencesKey("browser_archive_use_title")
         val BROWSER_HISTORY_LIMIT = intPreferencesKey("browser_history_limit")
+        // Phase 12
+        val QS_TILE_PRIMARY = intPreferencesKey("qs_tile_primary")
+        val QS_TILE_SECONDARY = intPreferencesKey("qs_tile_secondary")
+        val QS_TILE_TERTIARY = intPreferencesKey("qs_tile_tertiary")
+        val QS_TILE_QUATERNARY = intPreferencesKey("qs_tile_quaternary")
+        val SMART_DOWNLOAD_ENABLED = booleanPreferencesKey("smart_download_enabled")
+        val CUSTOM_DNS_ENABLED = booleanPreferencesKey("custom_dns_enabled")
+        val SDK_ALLOW_OTHER_APPS = booleanPreferencesKey("sdk_allow_other_apps")
+        val DIAGNOSTICS_ENABLED = booleanPreferencesKey("diagnostics_enabled")
+        val DISMISSED_ONE_TIME_MESSAGES = stringPreferencesKey("dismissed_one_time_messages")
     }
 
     private fun readSettings(prefs: Preferences): AppSettings = AppSettings(
@@ -528,6 +538,17 @@ class SettingsDataStore(private val context: Context) {
             newsCacheMinutes = (prefs[Keys.BROWSER_NEWS_CACHE_MIN] ?: 15).coerceIn(1, 720),
             archiveUseTitleFilename = prefs[Keys.BROWSER_ARCHIVE_USE_TITLE] ?: true,
             historyResultLimit = (prefs[Keys.BROWSER_HISTORY_LIMIT] ?: 200).coerceIn(20, 2000),
+        ),
+        phase12 = Phase12Settings(
+            qsTilePrimaryAction = QuickSettingsTileAction.fromCode(prefs[Keys.QS_TILE_PRIMARY] ?: 0),
+            qsTileSecondaryAction = QuickSettingsTileAction.fromCode(prefs[Keys.QS_TILE_SECONDARY] ?: 1),
+            qsTileTertiaryAction = QuickSettingsTileAction.fromCode(prefs[Keys.QS_TILE_TERTIARY] ?: 4),
+            qsTileQuaternaryAction = QuickSettingsTileAction.fromCode(prefs[Keys.QS_TILE_QUATERNARY] ?: 6),
+            smartDownloadEnabled = prefs[Keys.SMART_DOWNLOAD_ENABLED] ?: false,
+            customDnsEnabled = prefs[Keys.CUSTOM_DNS_ENABLED] ?: false,
+            sdkAllowOtherApps = prefs[Keys.SDK_ALLOW_OTHER_APPS] ?: false,
+            diagnosticsEnabled = prefs[Keys.DIAGNOSTICS_ENABLED] ?: false,
+            dismissedOneTimeMessagesCsv = prefs[Keys.DISMISSED_ONE_TIME_MESSAGES] ?: "",
         ),
     )
 
@@ -797,6 +818,15 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.BROWSER_NEWS_CACHE_MIN] = next.browserNewsCacheMinutes.coerceIn(1, 720)
             prefs[Keys.BROWSER_ARCHIVE_USE_TITLE] = next.browserArchiveUseTitleFilename
             prefs[Keys.BROWSER_HISTORY_LIMIT] = next.browserHistoryResultLimit.coerceIn(20, 2000)
+            prefs[Keys.QS_TILE_PRIMARY] = next.phase12.qsTilePrimaryAction.code
+            prefs[Keys.QS_TILE_SECONDARY] = next.phase12.qsTileSecondaryAction.code
+            prefs[Keys.QS_TILE_TERTIARY] = next.phase12.qsTileTertiaryAction.code
+            prefs[Keys.QS_TILE_QUATERNARY] = next.phase12.qsTileQuaternaryAction.code
+            prefs[Keys.SMART_DOWNLOAD_ENABLED] = next.phase12.smartDownloadEnabled
+            prefs[Keys.CUSTOM_DNS_ENABLED] = next.phase12.customDnsEnabled
+            prefs[Keys.SDK_ALLOW_OTHER_APPS] = next.phase12.sdkAllowOtherApps
+            prefs[Keys.DIAGNOSTICS_ENABLED] = next.phase12.diagnosticsEnabled
+            prefs[Keys.DISMISSED_ONE_TIME_MESSAGES] = next.phase12.dismissedOneTimeMessagesCsv
         }
     }
 }

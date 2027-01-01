@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">AriaBoost</string>
+    <string name="qs_tile_primary">AriaBoost Tile 1</string>
+    <string name="qs_tile_secondary">AriaBoost Tile 2</string>
+    <string name="qs_tile_tertiary">AriaBoost Tile 3</string>
+    <string name="qs_tile_quaternary">AriaBoost Tile 4</string>
+    <string name="shortcut_settings">Settings</string>
+    <string name="shortcut_new_tab">New Tab</string>
+    <string name="shortcut_new_incognito_tab">New Incognito Tab</string>
+    <string name="open_with_title">Open with</string>
+    <string name="tile_settings_title">Quick Settings Tiles</string>
 </resources>

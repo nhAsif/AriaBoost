@@ -87,6 +87,7 @@ fun AriaBoostRoot(
     grabberViewModel: GrabberViewModel,
     browserViewModel: BrowserViewModel,
     initialShowBrowser: Boolean = false,
+    initialShowSettings: Boolean = false,
     initialBrowserUrl: String? = null,
     onToggleNormalLauncher: (Boolean) -> Unit = {},
     onToggleIncognitoLauncher: (Boolean) -> Unit = {},
@@ -107,7 +108,7 @@ fun AriaBoostRoot(
     val globalStat by downloadsViewModel.globalStat.collectAsState()
     val speedHistory by detailsViewModel.speedHistory.collectAsState()
 
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(initialShowSettings) }
     var showScheduler by rememberSaveable { mutableStateOf(false) }
     var showGrabber by rememberSaveable { mutableStateOf(false) }
     var showBrowser by rememberSaveable { mutableStateOf(initialShowBrowser) }

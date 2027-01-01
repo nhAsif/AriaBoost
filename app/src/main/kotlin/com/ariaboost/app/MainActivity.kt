@@ -34,7 +34,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var grabberViewModel: GrabberViewModel
     private lateinit var browserViewModel: BrowserViewModel
     private var launchBrowserOnStart: Boolean = false
+    private var launchSettingsOnStart: Boolean = false
     private var initialBrowserUrl: String? = null
+    private val exitAppReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == ACTION_EXIT_APP) {
+                finishAffinity()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +58,12 @@ class MainActivity : ComponentActivity() {
         browserViewModel = ViewModelProvider(this, vmModule.browserFactory())[BrowserViewModel::class.java]
 
         handleIncomingIntent(intent)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            exitAppReceiver,
+            android.content.IntentFilter(ACTION_EXIT_APP),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         setContent {
             val settings by settingsViewModel.settings.collectAsState()
@@ -74,6 +88,7 @@ class MainActivity : ComponentActivity() {
                     grabberViewModel = grabberViewModel,
                     browserViewModel = browserViewModel,
                     initialShowBrowser = launchBrowserOnStart,
+                    initialShowSettings = launchSettingsOnStart,
                     initialBrowserUrl = initialBrowserUrl,
                     onToggleNormalLauncher = { enabled ->
                         setAliasEnabled(".NormalBrowserLauncherAlias", enabled)
@@ -98,6 +113,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingIntent(intent)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            exitAppReceiver,
+            android.content.IntentFilter(ACTION_EXIT_APP),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     override fun onStart() {
@@ -113,6 +134,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(exitAppReceiver) }
+        super.onDestroy()
+    }
+
     private fun setAliasEnabled(aliasSuffix: String, enabled: Boolean) {
         val component = ComponentName(packageName, "$packageName$aliasSuffix")
         val state = if (enabled) {
@@ -125,6 +151,21 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        when (intent.action) {
+            ACTION_OPEN_SETTINGS -> {
+                launchSettingsOnStart = true
+                return
+            }
+            ACTION_OPEN_BROWSER -> {
+                launchBrowserOnStart = true
+                return
+            }
+            ACTION_NEW_TAB -> {
+                launchBrowserOnStart = true
+                initialBrowserUrl = "about:blank"
+                return
+            }
+        }
         val componentClass = intent.component?.className.orEmpty()
         if (componentClass.endsWith(".NormalBrowserLauncherAlias")) {
             launchBrowserOnStart = true
@@ -154,5 +195,13 @@ class MainActivity : ComponentActivity() {
                 refererOverride = item.referer,
             )
         }
+    }
+
+    companion object {
+        const val ACTION_OPEN_SETTINGS = "com.ariaboost.app.action.OPEN_SETTINGS"
+        const val ACTION_OPEN_BROWSER = "com.ariaboost.app.action.OPEN_BROWSER"
+        const val ACTION_NEW_TAB = "com.ariaboost.app.action.NEW_TAB"
+        const val ACTION_NEW_INCOGNITO_TAB = "com.ariaboost.app.action.NEW_INCOGNITO_TAB"
+        const val ACTION_EXIT_APP = "com.ariaboost.app.action.EXIT_APP_UI"
     }
 }

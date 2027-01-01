@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutId="settings_ariaboost"
+        android:shortcutLongLabel="@string/shortcut_settings"
+        android:shortcutShortLabel="@string/shortcut_settings">
+        <intent
+            android:action="com.ariaboost.app.action.OPEN_SETTINGS"
+            android:targetClass="com.ariaboost.app.MainActivity"
+            android:targetPackage="com.ariaboost.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_incognito"
+        android:shortcutId="new_incognito_tab_ariaboost"
+        android:shortcutLongLabel="@string/shortcut_new_incognito_tab"
+        android:shortcutShortLabel="@string/shortcut_new_incognito_tab">
+        <intent
+            android:action="com.ariaboost.app.action.NEW_INCOGNITO_TAB"
+            android:targetClass="com.ariaboost.app.feature.browser.IncognitoActivity"
+            android:targetPackage="com.ariaboost.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_tab"
+        android:shortcutId="new_tab_ariaboost"
+        android:shortcutLongLabel="@string/shortcut_new_tab"
+        android:shortcutShortLabel="@string/shortcut_new_tab">
+        <intent
+            android:action="com.ariaboost.app.action.NEW_TAB"
+            android:targetClass="com.ariaboost.app.MainActivity"
+            android:targetPackage="com.ariaboost.app" />
+    </shortcut>
+</shortcuts>

@@ -402,6 +402,7 @@ data class AppSettings(
     val browserUrlHandlerEnabled: Boolean = false,
     // Grouped to keep AppSettings.<init>$default safely below DEX's 255-arg invoke-direct/range limit
     val phase7: BrowserPhase7Settings = BrowserPhase7Settings(),
+    val phase12: Phase12Settings = Phase12Settings(),
 ) {
     val browserBookmarkShowFoldersFirst: Boolean get() = phase7.bookmarkShowFoldersFirst
     val browserExcludeBookmarkSuggestions: Boolean get() = phase7.excludeBookmarkSuggestions
@@ -473,3 +474,38 @@ data class BrowserPhase7Settings(
     val archiveUseTitleFilename: Boolean = true,
     val historyResultLimit: Int = 200,
 )
+
+enum class QuickSettingsTileAction(val label: String, val code: Int) {
+    START_PAUSE_ALL("Start / Pause all", 0),
+    START_PAUSE_SCHEDULED("Start / Pause scheduled", 1),
+    TOGGLE_SMART_DOWNLOAD("Toggle Smart Download", 2),
+    TOGGLE_CUSTOM_DNS("Toggle Custom DNS", 3),
+    OPEN_BROWSER("Open Browser", 4),
+    NEW_TAB("New Tab", 5),
+    NEW_INCOGNITO_TAB("New Incognito Tab", 6),
+    EXIT_SERVICE("Exit service", 7),
+    EXIT_APP_AND_SERVICE("Exit app & service", 8);
+
+    companion object {
+        fun fromCode(code: Int): QuickSettingsTileAction =
+            entries.firstOrNull { it.code == code } ?: START_PAUSE_ALL
+    }
+}
+
+data class Phase12Settings(
+    val qsTilePrimaryAction: QuickSettingsTileAction = QuickSettingsTileAction.START_PAUSE_ALL,
+    val qsTileSecondaryAction: QuickSettingsTileAction = QuickSettingsTileAction.START_PAUSE_SCHEDULED,
+    val qsTileTertiaryAction: QuickSettingsTileAction = QuickSettingsTileAction.OPEN_BROWSER,
+    val qsTileQuaternaryAction: QuickSettingsTileAction = QuickSettingsTileAction.NEW_INCOGNITO_TAB,
+    val smartDownloadEnabled: Boolean = false,
+    val customDnsEnabled: Boolean = false,
+    val sdkAllowOtherApps: Boolean = false,
+    val diagnosticsEnabled: Boolean = false,
+    val dismissedOneTimeMessagesCsv: String = "",
+) {
+    fun dismissedOneTimeMessages(): Set<String> = dismissedOneTimeMessagesCsv
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+}
