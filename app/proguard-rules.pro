@@ -21,6 +21,25 @@
 -keepclasseswithmembers class com.ariaboost.app.component.downloads.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class com.ariaboost.app.component.sdk.**$$serializer { *; }
+-keepclassmembers class com.ariaboost.app.component.sdk.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.ariaboost.app.component.sdk.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep WebView JS bridge methods
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep Room entities & DAOs
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+
+# Keep exported SDK service
+-keep class com.ariaboost.app.component.sdk.DownloaderSdkService { *; }
 
 # OkHttp uses optional platform reflection
 -dontwarn okhttp3.**
